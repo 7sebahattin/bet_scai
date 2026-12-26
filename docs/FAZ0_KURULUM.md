@@ -4,7 +4,7 @@ Menü adları hosting paneline göre değişebilir.
 
 ## 1. PHP sürümü
 
-Hosting panelinde PHP sürümü bölümünü ("MultiPHP Manager", "Select PHP Version" gibi) açın ve `bet.scai.tr` için **PHP 8.5** seçin.
+Hosting panelinde PHP sürümü bölümünü ("MultiPHP Manager", "Select PHP Version" gibi) açın ve `bet.scai.tr` için **PHP 8.5** seçin. 26.12.2026'daki kontrolde alan adı **PHP 7.2.34** ile çalışıyordu, bu yüzden bu adım zorunlu.
 
 | Eklenti | Durum | Neden |
 |---|---|---|

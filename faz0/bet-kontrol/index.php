@@ -38,7 +38,7 @@ $gruplar[] = ['baslik' => 'PHP', 'ikon' => 'php', 'satirlar' => $satirlar];
 // Güvenlik ve dosyalar
 $satirlar = [];
 $satirlar[] = satir('HTTPS', httpsMi() ? 'gecti' : 'hata', httpsMi() ? 'Açık' : 'Kapalı');
-$argon = in_array('argon2id', password_algos(), true);
+$argon = defined('PASSWORD_ARGON2ID');
 $satirlar[] = satir('Parola özeti', 'gecti', $argon ? 'Argon2id' : 'bcrypt', $argon ? '' : 'Argon2id bu sunucuda yok, bcrypt kullanılacak.');
 $satirlar[] = satir('Gizli ayar dosyası', 'gecti', 'Web klasörünün dışında');
 $ustKlasorler = '/(^|[\/\\\\])(public_html|httpdocs|htdocs|www)([\/\\\\]|$)/i';
@@ -61,7 +61,7 @@ if ($baglantiTesti && function_exists('curl_multi_init')) {
     $hedefler = [
         'API-Football' => 'https://v3.football.api-sports.io/',
         'API-Basketball' => 'https://v1.basketball.api-sports.io/',
-        'football-data.co.uk' => 'https://www.football-data.co.uk/',
+        'football-data.co.uk' => 'https://football-data.co.uk/',
         'balldontlie (NBA)' => 'https://api.balldontlie.io/',
         'The Odds API' => 'https://api.the-odds-api.com/',
         'stats.nba.com' => 'https://stats.nba.com/',

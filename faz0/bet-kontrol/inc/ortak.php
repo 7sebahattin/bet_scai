@@ -2,7 +2,7 @@
 /**
  * Kontrol sayfalarının ortak işlevleri.
  * Eski PHP sürümlerinde de açılıp "sürüm eski" diyebilmesi için
- * bilerek PHP 7.4 ile uyumlu sözdizimi kullanılmıştır.
+ * bilerek PHP 7.2 ile uyumlu sözdizimi kullanılmıştır.
  */
 if (basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === 'ortak.php') {
     http_response_code(404);
@@ -130,7 +130,11 @@ function girisZorunlu(): array
     }
 
     session_name('bet_kontrol');
-    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => !$yerel, 'httponly' => true, 'samesite' => 'Strict']);
+    if (PHP_VERSION_ID >= 70300) {
+        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => !$yerel, 'httponly' => true, 'samesite' => 'Strict']);
+    } else {
+        session_set_cookie_params(0, '/; SameSite=Strict', '', !$yerel, true);
+    }
     ini_set('session.use_strict_mode', '1');
     if (!@session_start()) {
         sayfaBasi('Oturum açılamadı', '');
