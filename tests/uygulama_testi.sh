@@ -40,11 +40,17 @@ bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/yok-boyle)" 404 'olmayan sayfa
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/futbol/mac?id=1")" 404 'olmayan maç'
 
 # Futbol ekranları: ağ kullanmadan, uydurma iki maçla
+gun="$(php -r 'echo gmdate("Y-m-d", time() + 60 * 86400);')"
 php "$kok/tests/ornek_maclar.php"
 for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futbol/takim?id=1' '/veri-kaynaklari'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
 istek "$a/futbol?bolum=sonuclar" | grep -q 'Arsenal' || hata 'maç verisi görünmüyor'
+bekle "$(gonder /gunluk-analiz tarih=$gun lig_E0=1 olasilik=50)" 303 'analiz çalışır'
+istek "$a/gunluk-analiz" | grep -q 'yeterli geçmiş sonuç yok' || hata 'yetersiz veri uyarısı'
+for y in "/gunluk-analiz?tarih=$gun" '/gunluk-analiz?tarih=bozuk&olasilik=9' '/tahminler?durum=sonuclanan&lig=E0'; do
+  bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
+done
 bekle "$(gonder /veri-kaynaklari islem=baska)" 400 'bilinmeyen işlem'
 bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/cikis)" 419 'CSRF jetonsuz istek reddedilir'

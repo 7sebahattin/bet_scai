@@ -27,7 +27,7 @@ require __DIR__ . '/head.php';
         <form method="post" action="/cikis"><?= csrf_field() ?><button class="btn btn-quiet w-100">Çıkış yap</button></form>
     </aside>
     <main id="icerik">
-        <?php if ($flash !== null): ?><div class="alert alert-success" role="status"><?= e($flash) ?></div><?php endif; ?>
+        <?php if ($flash !== null): ?><div class="alert alert-info" role="status"><?= e($flash) ?></div><?php endif; ?>
         <?= $content ?>
     </main>
 </div>

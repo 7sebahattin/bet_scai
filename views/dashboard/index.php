@@ -19,7 +19,7 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
 
 <dl class="score">
     <div><dt>Bugünkü analiz</dt><dd><?= $analysesToday ?></dd></div>
-    <div><dt>Model tahmini</dt><dd><?= $predictionCount ?></dd></div>
+    <div><dt>Tahmin edilen maç</dt><dd><?= $predictionCount ?></dd></div>
     <div><dt>Gerçek bahis</dt><dd><?= $betCount ?></dd></div>
 </dl>
 
@@ -31,14 +31,11 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
                 <p class="muted">Henüz tahmin yok. İlk analiz çalışınca tahminler burada listelenir.</p>
             <?php else: ?>
                 <div class="table-responsive"><table class="table">
-                    <thead><tr><th>Maç</th><th>Seçim</th><th class="num">Olasılık</th><th class="num">Oran</th><th class="num">EV</th></tr></thead>
+                    <thead><tr><th>Maç</th><th class="num">1</th><th class="num">X</th><th class="num">2</th><th class="num">2.5 Üst</th></tr></thead>
                     <tbody><?php foreach ($predictions as $p): ?>
                         <tr>
-                            <td><?= e($p['home']) ?> - <?= e($p['away']) ?></td>
-                            <td><?= e($p['market']) ?>: <?= e($p['selection']) ?><?= $p['has_line'] ? ' ' . e((float) $p['line_value']) : '' ?></td>
-                            <td class="num">%<?= number_format((float) $p['probability'] * 100, 1, ',', '.') ?></td>
-                            <td class="num"><?= $p['offered_odds'] === null ? '-' : number_format((float) $p['offered_odds'], 2, ',', '.') ?></td>
-                            <td class="num"><?= $p['expected_value'] === null ? '-' : '%' . number_format((float) $p['expected_value'] * 100, 1, ',', '.') ?></td>
+                            <td><a href="/futbol/mac?id=<?= (int) $p['id'] ?>"><?= e($p['home']) ?> - <?= e($p['away']) ?></a></td>
+                            <?php foreach (['p_home', 'p_draw', 'p_away', 'p_over'] as $key): ?><td class="num">%<?= number($p[$key] * 100, 0) ?></td><?php endforeach; ?>
                         </tr>
                     <?php endforeach; ?></tbody>
                 </table></div>

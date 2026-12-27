@@ -135,3 +135,33 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .match .when{margin-bottom:-.4rem}.match .note{margin-top:-.4rem}
 .match .when:empty,.match .note:empty{display:none}}
 .shell>main>.panel{height:auto}
+/* Analiz ve tahminler */
+.days a{display:grid;padding:.55rem 1rem;border:1px solid var(--bs-border-color)}
+.days span{font-size:.88rem;color:var(--muted)}
+.filters{display:flex;flex-wrap:wrap;gap:1rem 1.5rem;align-items:flex-end}
+.filters label,.filters legend{display:block;font-size:1rem;font-weight:650;margin-bottom:.35rem}
+.filters fieldset{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:0 1.1rem}
+.filters .check{display:flex;align-items:center;gap:.5rem;min-height:44px;font-weight:400;margin:0}
+.filters .check input{width:1.2rem;height:1.2rem;accent-color:var(--glow)}
+.filters .form-control{min-height:44px;padding:.45rem .8rem}
+.filters .btn-main{margin:0}
+[data-bs-theme=dark] input[type=date]{color-scheme:dark}
+.pick{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr);gap:.55rem 1.5rem;align-items:center;padding:1rem 0;border-top:1px solid var(--bs-border-color)}
+.pick-match{grid-row:1/3;text-decoration:none}
+.pick-match strong{display:block;font-size:1.1rem}
+.pick-match:hover strong{text-decoration:underline}
+.pick>:nth-last-child(2):nth-child(2){grid-row:1/3}
+.odds-bar{display:block;width:100%;height:12px;border-radius:6px}
+.b-home{fill:var(--bar-home)}.b-draw{fill:var(--bar-draw)}.b-away{fill:var(--bar-away)}
+[data-bs-theme=dark]{--bar-home:#6f9bff;--bar-draw:#5a6b91;--bar-away:#f0a92b}
+[data-bs-theme=light]{--bar-home:#14306f;--bar-draw:#a7b4ce;--bar-away:#c77a00}
+.options{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.4rem;margin:0;text-align:center}
+.options div{padding:.35rem .2rem;border-radius:10px}
+.options dt{font-weight:400;font-size:.88rem;color:var(--muted)}
+.options dd{margin:0;font-size:1.25rem;font-weight:750;font-stretch:88%;font-variant-numeric:tabular-nums}
+.options small{display:block;font-size:.88rem;font-weight:400;color:var(--muted)}
+.options .dim dd{font-weight:400;color:var(--muted)}
+.options .hit{box-shadow:inset 0 0 0 2px var(--gain)}
+.confidence{grid-column:1/-1;font-size:.88rem;color:var(--muted);margin-top:-.4rem}
+.confidence.low{color:var(--loss)}
+@media(max-width:700px){.pick{grid-template-columns:minmax(0,1fr)}.pick-match,.pick>:nth-last-child(2):nth-child(2){grid-row:auto}.confidence{margin:0}.filters>div{flex:1 1 40%}.filters .btn-main{width:100%}}

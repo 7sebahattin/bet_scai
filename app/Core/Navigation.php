@@ -22,9 +22,7 @@ final class Navigation
 
     /** Henüz geliştirilmemiş bölümler: yol => [faz, burada ne olacak] */
     public const PLANNED = [
-        '/gunluk-analiz' => [3, 'Tarih, lig ve market seçip analizi başlatacağınız ekran.'],
         '/basketbol' => [4, 'NBA fikstürü, sonuçları ve takım istatistikleri.'],
-        '/tahminler' => [3, 'Modelin ürettiği tüm tahminler ve sonuçları.'],
         '/bahisler' => [5, 'Gerçekten oynadığınız bahislerin kaydı.'],
         '/kasa' => [5, 'Başlangıç kasası, sabit birim tutarı ve kasa hareketleri.'],
         '/performans' => [6, 'Başarı oranı, ROI, Brier Score, Log Loss ve kalibrasyon.'],

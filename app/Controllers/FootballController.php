@@ -10,6 +10,7 @@ use App\Core\Response;
 use App\Core\View;
 use App\Football\DataFiles;
 use App\Services\FootballService;
+use App\Services\PredictionService;
 
 final class FootballController
 {
@@ -60,6 +61,7 @@ final class FootballController
         $match = $this->football->match((int) $request->query('id')) ?? throw new HttpException(404, 'Bu maç bulunamadı.');
         return $this->page('football/match', $match['home'] . ' - ' . $match['away'], [
             'match' => $match,
+            'prediction' => (new PredictionService(App::db()))->match((int) $match['id']),
             'teams' => array_map(fn (int $id): array => [
                 'stats' => $this->football->teamStats($id, (int) $match['season_id'], $match['match_date']),
                 'matches' => $this->football->lastMatches($id, $match['match_date'], 5),

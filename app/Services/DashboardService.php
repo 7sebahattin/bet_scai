@@ -26,16 +26,12 @@ final class DashboardService
         return [
             'bankroll' => $bankroll,
             'analysesToday' => (int) $db->value('SELECT COUNT(*) FROM analysis_sessions WHERE started_at >= ? AND started_at < ?', $day),
-            'predictionCount' => (int) $db->value('SELECT COUNT(*) FROM predictions'),
+            'predictionCount' => (int) $db->value('SELECT COUNT(DISTINCT match_id) FROM predictions'),
             'betCount' => (int) $db->value('SELECT COUNT(*) FROM bets'),
             'profitTotal' => $db->row($profit),
             'profitDay' => $db->row($profit . ' AND settled_at >= ? AND settled_at < ?', $day),
             'profitMonth' => $db->row($profit . ' AND settled_at >= ? AND settled_at < ?', $month),
-            'predictions' => $db->rows('SELECT h.name AS home, a.name AS away, k.name AS market, s.name AS selection, k.has_line, p.line_value,
-                    p.probability, p.offered_odds, p.expected_value, p.created_at
-                FROM predictions p JOIN matches m ON m.id = p.match_id JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
-                JOIN market_selections s ON s.id = p.market_selection_id JOIN markets k ON k.id = s.market_id
-                ORDER BY p.id DESC LIMIT 8'),
+            'predictions' => (new PredictionService($db))->recent(8),
             'sources' => $db->rows('SELECT d.name, d.is_active, d.daily_limit, d.monthly_limit, d.per_minute_limit,
                     (SELECT MAX(l.requested_at) FROM api_request_logs l WHERE l.data_source_id = d.id AND l.error_code IS NULL) AS last_success,
                     (SELECT COALESCE(SUM(u.request_count), 0) FROM api_usage_daily u WHERE u.data_source_id = d.id AND u.usage_date = ?) AS used_today,

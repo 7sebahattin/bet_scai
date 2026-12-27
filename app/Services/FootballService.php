@@ -105,6 +105,20 @@ final class FootballService
             ORDER BY m.match_date DESC LIMIT 8", [$before, $a, $b, $b, $a]);
     }
 
+    /** @return array<string, int> Oynanacak maç olan günler => maç sayısı */
+    public function matchDays(string $from, string $to): array
+    {
+        return array_column($this->db->rows("SELECT m.match_date, COUNT(*) AS n FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
+            WHERE p.code = 'football' AND l.is_active = 1 AND m.status = 'scheduled' AND m.match_date BETWEEN ? AND ? GROUP BY m.match_date ORDER BY m.match_date", [$from, $to]), 'n', 'match_date');
+    }
+
+    /** @param list<string> $leagues @return list<array<string, mixed>> */
+    public function dayMatches(string $date, array $leagues): array
+    {
+        return $this->db->rows(self::MATCH . "JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
+            WHERE p.code = 'football' AND m.match_date = ? AND l.code IN (" . implode(', ', array_fill(0, count($leagues), '?')) . ') ORDER BY m.kickoff_at IS NULL, m.kickoff_at, m.id', [$date, ...$leagues]);
+    }
+
     /** @return list<array<string, mixed>> Lig başına son durum */
     public function leagueStatus(string $label): array
     {

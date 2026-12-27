@@ -12,6 +12,9 @@ $teamLink = static fn (int $id, string $name): string => '<a href="/futbol/takim
     <div class="side"><?= $teamLink($away, $match['away']) ?></div>
     <p><?= $match['round'] === null ? '' : (int) $match['round'] . '. hafta, ' ?><?= e(long_date($match['match_date'])) ?><?= $finished && $match['kickoff_at'] !== null ? ', ' . e(local_time($match['kickoff_at'], 'H:i')) : '' ?><?= $match['date_confirmed'] ? '' : '. Tarih kesin değil.' ?></p>
 </section>
+<?php if ($prediction !== null): require __DIR__ . '/prediction.php'; elseif (!$finished && $match['match_date'] >= local_time(utc_now(), 'Y-m-d')): ?>
+<p><a class="btn btn-main" href="/gunluk-analiz?tarih=<?= e($match['match_date']) ?>">Bu günün maçlarını analiz et</a></p>
+<?php endif; ?>
 <div class="row g-4">
     <div class="col-xl-5"><section class="panel"><h2><?= icon('performans', 44) ?>Bu sezon, maçtan önce</h2>
         <dl class="versus">

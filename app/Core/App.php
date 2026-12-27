@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Controllers\AnalysisController;
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
 use App\Controllers\FootballController;
@@ -94,11 +95,17 @@ final class App
         if ($request->path === '/veri-kaynaklari') {
             return (new SourcesController())->handle($request);
         }
+        if ($request->path === '/gunluk-analiz') {
+            return (new AnalysisController())->daily($request);
+        }
         if ($request->method !== 'GET') {
             throw new HttpException(405, 'Bu işlem bu sayfada yapılamaz.');
         }
         if ($request->path === '/') {
             return (new DashboardController())->index();
+        }
+        if ($request->path === '/tahminler') {
+            return (new AnalysisController())->history($request);
         }
         if ($request->path === '/futbol') {
             return (new FootballController())->league($request);
