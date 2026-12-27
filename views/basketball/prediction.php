@@ -28,7 +28,11 @@ $warnings[] = 'Sakatlıklar ve oynamayacak oyuncular modele dahil değil. Bahist
 <section class="panel mb-4" id="tahmin">
     <h2><?= icon('tahminler', 44) ?>Model tahmini</h2>
     <?php require __DIR__ . '/pick.php'; ?>
-    <p class="mt-3">Beklenen skor yaklaşık <strong><?= number($f['points'][0], 0) ?> - <?= number($f['points'][1], 0) ?></strong>. Böyle üç maçın ikisinde sonuç, <?= e($name($low)) ?> <?= number(abs($low), 0) ?> farkla kazanır ile <?= e($name($high)) ?> <?= number(abs($high), 0) ?> farkla kazanır arasında kalır.</p>
+    <?php if ($prediction['score'] !== null): $s = $prediction['score']; ?>
+    <p class="guess-big"><?= e($match['home']) ?> <b><?= $s['home'] ?> - <?= $s['away'] ?></b> <?= e($match['away']) ?></p>
+    <p class="muted text-center">Skor tahmini. İki takımın da bunun en çok 5 sayı uzağında kalma olasılığı %<?= number($s['probability'] * 100, 0) ?>.</p>
+    <?php else: ?><p class="mt-3">Beklenen skor yaklaşık <strong><?= number($f['points'][0], 0) ?> - <?= number($f['points'][1], 0) ?></strong>.</p><?php endif; ?>
+    <p class="mt-3">Böyle üç maçın ikisinde sonuç, <?= e($name($low)) ?> <?= number(abs($low), 0) ?> farkla kazanır ile <?= e($name($high)) ?> <?= number(abs($high), 0) ?> farkla kazanır arasında kalır.</p>
     <h3>Kendi çizginizi deneyin</h3>
     <p class="muted">Bahis sitesindeki handikap ve toplam sayı çizgisini yazın. Yüzdenin altındaki sayı adil orandır.</p>
     <form action="/basketbol/mac#tahmin" class="filters"><input type="hidden" name="id" value="<?= (int) $match['id'] ?>">

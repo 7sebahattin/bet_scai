@@ -35,7 +35,7 @@ $totals = $evaluations['TOTAL'] ?? null;
         <?php foreach ($shown as $row): $f = $row['features']; ?>
         <article class="pick">
             <a class="pick-match" href="/basketbol/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> - <?= e($row['away']) ?></strong>
-                <span class="muted"><?= $row['kickoff_at'] !== null ? e(local_time($row['kickoff_at'], 'd.m H:i')) : '' ?><?= $row['status'] === 'finished' ? ', sonuç ' . (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '' ?></span></a>
+                <span class="muted"><?= $row['kickoff_at'] !== null ? e(local_time($row['kickoff_at'], 'd.m H:i')) : '' ?><?= $row['status'] === 'finished' ? ', sonuç ' . (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '' ?></span><?php require __DIR__ . '/../analysis/score.php'; ?></a>
             <?php require __DIR__ . '/pick.php'; ?>
             <span class="confidence <?= e($row['confidence']) ?>"><?= $confidence[$row['confidence']] ?></span>
         </article>

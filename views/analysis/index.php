@@ -37,7 +37,7 @@ $result = $evaluations['1X2'] ?? null;
         <?php foreach ($shown as $row): ?>
         <article class="pick">
             <a class="pick-match" href="/futbol/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> - <?= e($row['away']) ?></strong>
-                <span class="muted"><?= $row['kickoff_at'] !== null ? e(local_time($row['kickoff_at'], 'H:i')) . ', ' : '' ?><?= e($row['league']) ?><?= $row['status'] === 'finished' ? ', sonuç ' . (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '' ?></span></a>
+                <span class="muted"><?= $row['kickoff_at'] !== null ? e(local_time($row['kickoff_at'], 'H:i')) . ', ' : '' ?><?= e($row['league']) ?><?= $row['status'] === 'finished' ? ', sonuç ' . (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '' ?></span><?php require __DIR__ . '/score.php'; ?></a>
             <?php if ($market !== 'toplam') { require __DIR__ . '/bar.php'; } ?>
             <?php require __DIR__ . '/options.php'; ?>
             <span class="confidence <?= e($row['confidence']) ?>"><?= $confidence[$row['confidence']] ?></span>

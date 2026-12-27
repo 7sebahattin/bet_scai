@@ -31,7 +31,7 @@ $minimum = 0;
         <?php foreach ($rows as $row): ?>
         <article class="pick">
             <a class="pick-match" href="/futbol/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> <?= $finished ? (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '-' ?> <?= e($row['away']) ?></strong>
-                <span class="muted"><?= e(date('d.m.Y', (int) strtotime($row['match_date']))) ?>, <?= e($row['league']) ?></span></a>
+                <span class="muted"><?= e(date('d.m.Y', (int) strtotime($row['match_date']))) ?>, <?= e($row['league']) ?></span><?php require __DIR__ . '/../analysis/score.php'; ?></a>
             <?php require __DIR__ . '/../analysis/bar.php'; require __DIR__ . '/../analysis/options.php'; ?>
             <span class="confidence">Tahmin: <?= e(local_time($row['created_at'], 'd.m H:i')) ?>, model <?= e($row['version']) ?></span>
         </article>

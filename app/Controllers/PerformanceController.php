@@ -11,6 +11,7 @@ use App\Services\BetService;
 use App\Services\PerformanceService;
 use App\Services\PredictionStore;
 use App\Services\ResultService;
+use App\Services\ScoreService;
 
 /** Tahminlerin gerçek başarısı ve ayrı olarak gerçek bahislerin özeti. */
 final class PerformanceController
@@ -31,6 +32,7 @@ final class PerformanceController
         return Response::html(View::render('performance/index', [
             'title' => 'Performans Analizi', 'active' => '/performans', 'sport' => $sport === 'football' ? 'futbol' : 'basketbol', 'days' => $days, 'periods' => self::PERIODS,
             'report' => (new PerformanceService($db))->report($sport, $days), 'version' => $version, 'tests' => $store->evaluations((int) $version['id']),
+            'scores' => (new ScoreService($db))->report($sport, $days),
             'bankroll' => $bets->bankroll(), 'bets' => $bets->summary(), 'closing' => $bets->closingValue(),
             'scripts' => ['vendor/chart.umd.min.js', 'js/performans.js'],
         ]));

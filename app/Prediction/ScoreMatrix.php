@@ -40,6 +40,33 @@ final class ScoreMatrix
         };
     }
 
+    /**
+     * Skor olasılıklarını verilen maç sonucu ve toplam gol olasılıklarına uydurur: her grubun kendi içindeki oranları değişmez, grubun toplamı istenen olasılık olur.
+     *
+     * @param array{float, float, float} $result Ev sahibi, beraberlik, deplasman
+     */
+    public function fitted(array $result, float $over, float $line): self
+    {
+        $matrix = clone $this;
+        for ($step = 0; $step < 30; $step++) {
+            foreach ([static fn (int $h, int $a): int => 1 - ($h <=> $a), static fn (int $h, int $a): int => $h + $a > $line ? 0 : 1] as $i => $group) {
+                $wanted = $i === 0 ? $result : [$over, 1 - $over];
+                $sum = array_fill(0, count($wanted), 0.0);
+                foreach ($matrix->cells as $h => $row) {
+                    foreach ($row as $a => $value) {
+                        $sum[$group($h, $a)] += $value;
+                    }
+                }
+                foreach ($matrix->cells as $h => $row) {
+                    foreach ($row as $a => $value) {
+                        $matrix->cells[$h][$a] = $value * $wanted[$group($h, $a)] / max(1e-12, $sum[$group($h, $a)]);
+                    }
+                }
+            }
+        }
+        return $matrix;
+    }
+
     /** @return array{float, float, float} Ev sahibi, beraberlik, deplasman */
     public function outcomes(): array
     {

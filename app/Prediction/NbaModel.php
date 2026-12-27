@@ -80,6 +80,18 @@ final class NbaModel
         return self::split($line, $total, $deviation, true);
     }
 
+    /** İki takımın da beklenen sayısının en çok 5 uzağında kalması. Fark ile toplam bağımsız sayılır: |fark hatası| + |toplam hatası| <= 11 (buçuk düzeltmesiyle). */
+    public static function near(float $deviationMargin, float $deviationTotal): float
+    {
+        $sum = 0.0;
+        for ($i = 0; $i < 110; $i++) {
+            $from = -11 + $i * 0.2;
+            $rest = 11 - abs($from + 0.1);
+            $sum += (self::normal(($from + 0.2) / $deviationMargin) - self::normal($from / $deviationMargin)) * (2 * self::normal($rest / $deviationTotal) - 1);
+        }
+        return $sum;
+    }
+
     /** Adil oran; iade olursa bahis tutarı geri döner. */
     public static function fairOdds(float $win, float $push): float
     {

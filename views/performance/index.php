@@ -27,6 +27,7 @@ $currency = $bankroll['currency'] ?? 'TRY';
 <?php if ($report['matches'] < PerformanceService::ENOUGH): ?><div class="alert alert-warning">Sonuçlanan <?= $report['matches'] ?> maç var. En az <?= PerformanceService::ENOUGH ?> maç birikene kadar bu sayılar büyük ölçüde şanstır.</div><?php endif; ?>
 <p>Log Loss ve Brier, söylenen yüzdelerin gerçeğe ne kadar uzak kaldığını ölçer. İkisinde de düşük olan iyidir. Her maçta, başlamadan önceki son tahmin sayılır.</p>
 <?php foreach ($report['markets'] as $type => $m) { require __DIR__ . '/market.php'; } ?>
+<?php require __DIR__ . '/score.php'; ?>
 <?php if (count($report['leagues']) > 1): ?>
 <section class="panel mb-4"><h2>Liglere göre maç sonucu</h2><div class="table-responsive"><table class="table compact"><thead><tr><th>Lig</th><th class="num">Maç</th><th class="num">Tuttu</th><th class="num">Log Loss</th><th class="num">Ortalama</th></tr></thead><tbody>
     <?php foreach ($report['leagues'] as $l): ?><tr><td><?= e($l['name']) ?></td><td class="num"><?= $l['count'] ?></td><td class="num"><?= $l['hits'] ?></td><td class="num"><?= number($l['log_loss'], 3) ?></td><td class="num"><?= number($l['base_log_loss'], 3) ?></td></tr><?php endforeach; ?></tbody></table></div>

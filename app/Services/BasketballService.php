@@ -112,7 +112,7 @@ final class BasketballService
     /** @return array<int, array<string, mixed>> Maç => tahmin */
     public function dayPredictions(string $date): array
     {
-        return array_column(array_map(self::decode(...), $this->db->rows(self::PREDICTION . 'AND m.match_date = ? ORDER BY m.kickoff_at, m.id', [$date])), null, 'id');
+        return array_column(ScoreService::attach($this->db, array_map(self::decode(...), $this->db->rows(self::PREDICTION . 'AND m.match_date = ? ORDER BY m.kickoff_at, m.id', [$date]))), null, 'id');
     }
 
     /** @return array<int, array<string, mixed>> Başlamamış maçlar => tahmin */
@@ -125,20 +125,20 @@ final class BasketballService
     public function prediction(int $matchId): ?array
     {
         $row = $this->db->row(self::PREDICTION . 'AND m.id = ?', [$matchId]);
-        return $row === null ? null : self::decode($row);
+        return $row === null ? null : ScoreService::attach($this->db, [self::decode($row)])[0];
     }
 
     /** @return list<array<string, mixed>> */
     public function recent(int $limit): array
     {
-        return array_map(self::decode(...), $this->db->rows(self::PREDICTION . 'ORDER BY p.created_at DESC, m.kickoff_at, m.id LIMIT ' . $limit));
+        return ScoreService::attach($this->db, array_map(self::decode(...), $this->db->rows(self::PREDICTION . 'ORDER BY p.created_at DESC, m.kickoff_at, m.id LIMIT ' . $limit)));
     }
 
     /** @return array{rows: list<array<string, mixed>>, more: bool} */
     public function history(bool $finished, int $page): array
     {
         $data = $this->paged(self::PREDICTION . 'AND m.status = ? ORDER BY m.match_date ' . ($finished ? 'DESC' : 'ASC') . ', m.kickoff_at, m.id', [$finished ? 'finished' : 'scheduled'], $page);
-        return ['rows' => array_map(self::decode(...), $data['rows']), 'more' => $data['more']];
+        return ['rows' => ScoreService::attach($this->db, array_map(self::decode(...), $data['rows'])), 'more' => $data['more']];
     }
 
     /** @return array{played: int, hits: int, expected: float, margin_error: float, total_error: float} Sonuçlanan tahminlerin özeti; hatalar ortalama mutlak sayı farkıdır */

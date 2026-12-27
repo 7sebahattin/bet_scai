@@ -62,6 +62,7 @@ final class BasketballAnalysis
         $day = intdiv((int) strtotime($date . ' UTC'), 86400);
 
         $odds = new OddsBook($this->db);
+        $scores = new ScoreService($this->db);
         foreach ($open as $m) {
             [$home, $away, $season] = [(int) $m['home_team_id'], (int) $m['away_team_id'], (int) substr($m['season'], 0, 4)];
             $forms = [self::form($known, $home, $season, $day), self::form($known, $away, $season, $day)];
@@ -76,6 +77,7 @@ final class BasketballAnalysis
             $features = $p + ['teams' => $forms, 'tired' => $tired, 'missing_results' => $waiting, 'league_matches' => count($known)];
             $result['matches']++;
             $result['saved'] += (int) $this->store->save($session, $versionId, (int) $m['id'], self::options($p, $odds->read([(int) $m['id'] => null])[(int) $m['id']] ?? []), $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
+            $scores->save($session, $versionId, (int) $m['id'], ScoreService::basketball($p));
             $odds->attach((int) $m['id']);
         }
         return $result;

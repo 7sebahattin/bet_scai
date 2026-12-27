@@ -25,7 +25,7 @@ final class PredictionService
     /** @param list<string> $leagues @return list<array<string, mixed>> */
     public function day(string $date, array $leagues): array
     {
-        return $leagues === [] ? [] : $this->db->rows(self::SELECT . ' AND m.match_date = ? AND l.code IN (' . implode(', ', array_fill(0, count($leagues), '?')) . ')' . self::GROUP . 'ORDER BY m.kickoff_at IS NULL, m.kickoff_at, m.id', [$date, ...$leagues]);
+        return $leagues === [] ? [] : ScoreService::attach($this->db, $this->db->rows(self::SELECT . ' AND m.match_date = ? AND l.code IN (' . implode(', ', array_fill(0, count($leagues), '?')) . ')' . self::GROUP . 'ORDER BY m.kickoff_at IS NULL, m.kickoff_at, m.id', [$date, ...$leagues]));
     }
 
     /** @return array{rows: list<array<string, mixed>>, more: bool} */
@@ -33,13 +33,13 @@ final class PredictionService
     {
         $rows = $this->db->rows(self::SELECT . ' AND m.status = ?' . ($league === null ? '' : ' AND l.code = ?') . self::GROUP . 'ORDER BY m.match_date ' . ($finished ? 'DESC' : 'ASC') . ', m.kickoff_at, m.id LIMIT '
             . (self::PAGE_SIZE + 1) . ' OFFSET ' . (max(1, $page) - 1) * self::PAGE_SIZE, [$finished ? 'finished' : 'scheduled', ...($league === null ? [] : [$league])]);
-        return ['rows' => array_slice($rows, 0, self::PAGE_SIZE), 'more' => count($rows) > self::PAGE_SIZE];
+        return ['rows' => ScoreService::attach($this->db, array_slice($rows, 0, self::PAGE_SIZE)), 'more' => count($rows) > self::PAGE_SIZE];
     }
 
     /** @return list<array<string, mixed>> En son analiz edilen maçlar */
     public function recent(int $limit): array
     {
-        return $this->db->rows(self::SELECT . self::GROUP . 'ORDER BY created_at DESC, m.kickoff_at, m.id LIMIT ' . $limit);
+        return ScoreService::attach($this->db, $this->db->rows(self::SELECT . self::GROUP . 'ORDER BY created_at DESC, m.kickoff_at, m.id LIMIT ' . $limit));
     }
 
     /** @return array<int, array<string, mixed>> Başlamamış maçlar => tahmin */
@@ -56,7 +56,7 @@ final class PredictionService
             return null;
         }
         $detail = $this->db->row('SELECT features, source_summary FROM prediction_features WHERE prediction_id = ?', [$row['prediction_id']]);
-        return $row + ['features' => json_decode($detail['features'], true), 'source' => json_decode($detail['source_summary'], true)];
+        return ScoreService::attach($this->db, [$row])[0] + ['features' => json_decode($detail['features'], true), 'source' => json_decode($detail['source_summary'], true)];
     }
 
     /**

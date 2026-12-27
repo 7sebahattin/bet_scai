@@ -125,6 +125,7 @@ check($near($row['p_home'] + $row['p_draw'] + $row['p_away'], 1, 3e-8) && $near(
 check($near((float) $db->value('SELECT MAX(ABS(fair_odds * probability - 1)) FROM predictions'), 0, 1e-3), 'adil oran 1 / olasılık');
 check((int) $db->value('SELECT COUNT(*) FROM predictions WHERE passed_filters <> (probability >= 0.5)') === 0, 'filtre işareti');
 check($analysis->run($user, $day, ['E0'], $filters)['saved'] === 0 && (int) $db->value('SELECT COUNT(*) FROM predictions') === 10, 'aynı tahmin yeniden kaydedilmez');
+check((int) $db->value('SELECT COUNT(*) FROM score_predictions') === 2 && $row['score']['home'] > $row['score']['away'] && $service->match((int) $row['id'])['score'] === $row['score'], 'skor tahmini de bir kez kaydedilir ve favoriyle uyuşur');
 $result = $analysis->run($user, $date($today), ['E0'], $filters);
 check($result['started'] === 1 && $result['matches'] === 0, 'başlamış maça tahmin yazılmaz');
 

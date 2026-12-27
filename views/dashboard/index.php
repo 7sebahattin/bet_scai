@@ -31,19 +31,19 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
                 <p class="muted">Henüz tahmin yok. İlk analiz çalışınca tahminler burada listelenir.</p>
             <?php endif; if ($predictions !== []): ?>
                 <div class="table-responsive"><table class="table">
-                    <thead><tr><th>Maç</th><th class="num">1</th><th class="num">X</th><th class="num">2</th><th class="num">2.5 Üst</th></tr></thead>
+                    <thead><tr><th>Maç</th><th class="num">1</th><th class="num">X</th><th class="num">2</th><th class="num d-none d-sm-table-cell">2.5 Üst</th><th class="num">Skor</th></tr></thead>
                     <tbody><?php foreach ($predictions as $p): ?>
                         <tr>
                             <td><a href="/futbol/mac?id=<?= (int) $p['id'] ?>"><?= e($p['home']) ?> - <?= e($p['away']) ?></a></td>
-                            <?php foreach (['p_home', 'p_draw', 'p_away', 'p_over'] as $key): ?><td class="num">%<?= number($p[$key] * 100, 0) ?></td><?php endforeach; ?>
+                            <?php foreach (['p_home', 'p_draw', 'p_away', 'p_over'] as $key): ?><td class="num<?= $key === 'p_over' ? ' d-none d-sm-table-cell' : '' ?>">%<?= number($p[$key] * 100, 0) ?></td><?php endforeach; ?><td class="num text-nowrap"><?= $p['score'] === null ? '-' : $p['score']['home'] . ' - ' . $p['score']['away'] ?></td>
                         </tr>
                     <?php endforeach; ?></tbody>
                 </table></div>
             <?php endif; if ($nbaPredictions !== []): ?>
                 <div class="table-responsive"><table class="table">
-                    <thead><tr><th>NBA</th><th class="num">Ev</th><th class="num">Dep</th><th class="num">Toplam</th></tr></thead>
+                    <thead><tr><th>NBA</th><th class="num">Ev</th><th class="num">Dep</th><th class="num">Skor</th></tr></thead>
                     <tbody><?php foreach ($nbaPredictions as $p): $f = $p['features']; ?><tr><td><a href="/basketbol/mac?id=<?= (int) $p['id'] ?>"><?= e($p['home']) ?> - <?= e($p['away']) ?></a></td>
-                        <td class="num">%<?= number($f['home_win'] * 100, 0) ?></td><td class="num">%<?= number(100 - $f['home_win'] * 100, 0) ?></td><td class="num"><?= number($f['total'], 0) ?></td></tr><?php endforeach; ?></tbody>
+                        <td class="num">%<?= number($f['home_win'] * 100, 0) ?></td><td class="num">%<?= number(100 - $f['home_win'] * 100, 0) ?></td><td class="num text-nowrap"><?= $p['score'] === null ? '-' : $p['score']['home'] . ' - ' . $p['score']['away'] ?></td></tr><?php endforeach; ?></tbody>
                 </table></div>
             <?php endif; ?>
         </section>

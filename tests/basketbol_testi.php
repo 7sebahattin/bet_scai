@@ -173,6 +173,7 @@ for ($i = 0; $i < 14; $i += 2) {
     check($near($rows[$i]['probability'] + $rows[$i + 1]['probability'], 1, 1e-6) && $near($rows[$i]['probability'] * $rows[$i]['fair_odds'], 1, 1e-3), 'iki taraf 1 eder, adil oran tutar');
 }
 check($analysis->run($user, $date(3), 60)['saved'] === 0, 'aynı tahmin yeniden yazılmaz');
+check((int) $db->value('SELECT COUNT(*) FROM score_predictions') === count($predictions) && array_all($predictions, static fn (array $p): bool => ($p['score']['home'] > $p['score']['away']) === ($p['features']['margin'] >= 0)), 'skor tahmini de kaydedilir');
 $started = $analysis->run($user, $date(0), 0);
 check($started['started'] === 1 && $started['matches'] === 0, 'başlamış maça tahmin yazılmaz');
 $db->run("UPDATE matches SET status = 'finished', home_score = 120, away_score = 100 WHERE id = ?", [$first['id']]);

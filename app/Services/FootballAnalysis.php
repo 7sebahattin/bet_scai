@@ -75,6 +75,7 @@ final class FootballAnalysis
             FROM matches m JOIN seasons s ON s.id = m.season_id JOIN data_sources d ON d.id = m.data_source_id WHERE s.league_id = ? AND m.status = 'finished'", [$open[0]['league_id']]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         $odds = new OddsBook($this->db);
+        $scores = new ScoreService($this->db);
         foreach ($open as $m) {
             [$home, $away] = [(int) $m['home'], (int) $m['away']];
             $day = intdiv((int) strtotime($m['match_date'] . ' UTC'), 86400);
@@ -96,6 +97,7 @@ final class FootballAnalysis
                 ['1X2:HOME', 0.0, $prediction['result'][0]], ['1X2:DRAW', 0.0, $prediction['result'][1]], ['1X2:AWAY', 0.0, $prediction['result'][2]],
                 ['TOTAL:OVER', FootballPredictor::LINE, $over], ['TOTAL:UNDER', FootballPredictor::LINE, 1 - $over],
             ], $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
+            $scores->save($session, $versionId, (int) $m['id'], ScoreService::football($predictor->scores($home, $away, $prediction), $prediction['result'], $prediction['goals']));
             $odds->attach((int) $m['id']);
         }
     }

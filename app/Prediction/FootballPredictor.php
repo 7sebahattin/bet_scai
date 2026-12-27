@@ -55,6 +55,16 @@ final class FootballPredictor
         ];
     }
 
+    /**
+     * Skor olasılıkları. Birleşik tahminin 1/X/2 ve Alt/Üst olasılıklarına uydurulur; yoksa Elo'nun payı skora yansımazdı.
+     *
+     * @param array{result: array{float, float, float}, over: float} $prediction predict() sonucu
+     */
+    public function scores(int $home, int $away, array $prediction): ScoreMatrix
+    {
+        return (new ScoreMatrix(...$this->goals->goals($home, $away), rho: $this->goals->rho()))->fitted($prediction['result'], $prediction['over'], self::LINE);
+    }
+
     /** Elo toplam gol tahmini vermez; o markette ağırlığı diğer modellere dağılır. @param array<string, array<string, mixed>> $models @return list<float> */
     private function blend(array $models, string $key): array
     {
