@@ -3,6 +3,11 @@ name: Test ve FTPS Deploy (bet.scai.tr)
 on:
   push:
   workflow_dispatch:
+    inputs:
+      tam:
+        description: Değişmeyen dosyaları da yeniden yükle
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,10 +52,17 @@ jobs:
         run: |
           tests/kurulum_testi.sh
           php tests/goc_testi.php
+          php tests/guvenlik_testi.php
           php tests/futbol_testi.php
           php tests/tahmin_testi.php
           php tests/basketbol_testi.php
           tests/uygulama_testi.sh
+
+      - name: Dağıtım betiği testi
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+          tests/dagitim_testi.sh
 
   sertifika:
     name: FTPS sertifikası
@@ -85,7 +97,7 @@ jobs:
     # Yalnızca deponun varsayılan dalı canlıya gider
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     concurrency:
       group: deploy-bet-scai-tr
       cancel-in-progress: false
@@ -117,53 +129,12 @@ jobs:
         env:
           FTP_USER: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
+          TAM: ${{ inputs.tam }}
         run: |
-          set -euo pipefail
-          # Önbellek betiğinin adı tahmin edilemesin ve kayıtlarda görünmesin
-          BETIK="onbellek-$(openssl rand -hex 24).php"
-          echo "::add-mask::$BETIK"
-
-          cat >"$RUNNER_TEMP/ayar.lftp" <<EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ssl:verify-certificate yes
-          set ssl:check-hostname yes
-          set ftp:passive-mode true
-          set ftp:prefer-epsv false
-          set net:timeout 30
-          set net:max-retries 5
-          set net:reconnect-interval-base 8
-          EOF
-
-          # Uygulama kodu web klasörünün yanına (bet_app), yalnızca public/ web klasörüne gider.
-          # Sunucudaki fazla dosyalar silinmez, storage/ yüklenmez.
-          # İlk "cd", web klasörü yoksa dağıtımı durdurur; yanlış yerde klasör açılmaz.
-          lftp -u "$FTP_USER,$FTP_PASS" "ftp://$FTP_HOST:21" <<EOF
-          source $RUNNER_TEMP/ayar.lftp
-          cd $REMOTE_DIR
-          cd ..
-          mkdir -p -f $APP_DIR
-          mirror --reverse --verbose --no-perms --exclude-glob .gitkeep database/ $APP_DIR/database/
-          mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep views/ $APP_DIR/views/
-          mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep app/ $APP_DIR/app/
-          cd $REMOTE_DIR
-          mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep public/ ./
-          put .github/onbellek_temizle.php -o $BETIK
-          bye
-          EOF
-
-          SONUC="$(curl -sS --fail --max-time 30 --retry 3 --retry-delay 3 "$SITE/$BETIK" || true)"
-          echo "PHP önbelleği: ${SONUC:0:1000}"
-          if ! jq -e '.betik_silindi' <<<"$SONUC" >/dev/null 2>&1; then
-            lftp -u "$FTP_USER,$FTP_PASS" "ftp://$FTP_HOST:21" \
-              -e "source $RUNNER_TEMP/ayar.lftp; rm -f $REMOTE_DIR/$BETIK; bye" \
-              || echo "::warning::Geçici önbellek betiği sunucudan silinemedi."
-          fi
-          if ! jq -e '.ok' <<<"$SONUC" >/dev/null 2>&1; then
-            echo "::error::Dosyalar yüklendi ama PHP önbelleği temizlenemedi."
-            exit 1
-          fi
+          # Yanıt vermeyen adreste bağlantı denemesi 2 dakika yerine 15 saniyede bıraksın
+          sudo sysctl -q net.ipv4.tcp_syn_retries=3
+          export ADRES="ftp://$FTP_HOST:21"
+          .github/dagit.sh
 
       - name: Canlı siteyi kontrol et
         run: |
