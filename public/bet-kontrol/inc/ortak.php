@@ -96,6 +96,23 @@ function csrfGecerliMi(): bool
     return is_string($gelen) && hash_equals(csrf(), $gelen);
 }
 
+function oturumAc(bool $yerel): void
+{
+    session_name('bet_kontrol');
+    if (PHP_VERSION_ID >= 70300) {
+        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => !$yerel, 'httponly' => true, 'samesite' => 'Strict']);
+    } else {
+        session_set_cookie_params(0, '/; SameSite=Strict', '', !$yerel, true);
+    }
+    ini_set('session.use_strict_mode', '1');
+    if (!@session_start()) {
+        sayfaBasi('Oturum açılamadı', '');
+        kutu('hata', 'PHP oturum dosyası yazamıyor', 'Hosting desteğine "PHP session.save_path klasörü yazılabilir değil" diye bildirin.');
+        sayfaSonu();
+        exit;
+    }
+}
+
 /** Oturumu doğrular. Giriş yapılmamışsa giriş ekranını basıp durur. */
 function girisZorunlu(): array
 {
@@ -116,9 +133,12 @@ function girisZorunlu(): array
     }
 
     $sonuc = ayarOku();
+    if ($sonuc['durum'] === 'yok') {
+        header('Location: kurulum.php', true, 303);
+        exit;
+    }
     if ($sonuc['durum'] !== 'tamam') {
         $mesajlar = [
-            'yok' => ['bet-ayar.php bulunamadı', 'Dosyayı web klasörünün dışına, ana dizine yükleyin. Adının tam olarak bet-ayar.php olduğunu kontrol edin.'],
             'web_icinde' => ['bet-ayar.php yanlış yerde', 'Dosya web klasörünün içinde duruyor. İçinde şifre bulunduğu için hemen web klasörünün dışına, ana dizine taşıyın.'],
             'bozuk' => ['bet-ayar.php okunamadı', 'Dosyada yazım hatası var. Değerlerin tek tırnak içinde olduğunu ve satır sonundaki virgüllerin silinmediğini kontrol edin.'],
             'anahtar' => ['Erişim anahtarı belirlenmemiş', 'bet-ayar.php içindeki erisim_anahtari değerine en az 16 karakterlik bir anahtar yazın.'],
@@ -129,19 +149,7 @@ function girisZorunlu(): array
         exit;
     }
 
-    session_name('bet_kontrol');
-    if (PHP_VERSION_ID >= 70300) {
-        session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => !$yerel, 'httponly' => true, 'samesite' => 'Strict']);
-    } else {
-        session_set_cookie_params(0, '/; SameSite=Strict', '', !$yerel, true);
-    }
-    ini_set('session.use_strict_mode', '1');
-    if (!@session_start()) {
-        sayfaBasi('Oturum açılamadı', '');
-        kutu('hata', 'PHP oturum dosyası yazamıyor', 'Hosting desteğine "PHP session.save_path klasörü yazılabilir değil" diye bildirin.');
-        sayfaSonu();
-        exit;
-    }
+    oturumAc($yerel);
 
     $adres = strtok((string) ($_SERVER['REQUEST_URI'] ?? ''), '?');
     $islem = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string) ($_POST['islem'] ?? '') : '';
@@ -206,7 +214,7 @@ function sayfaBasi(string $baslik, string $aciklama, string $sayfa = ''): void
 
 function sayfaSonu(): void
 {
-    echo '</main><footer>Kontroller bitince bet-kontrol klasörünü hostingden silin.</footer></body></html>';
+    echo '</main><footer>Faz 0: hosting ve veritabanı kontrolü</footer></body></html>';
 }
 
 function kutu(string $durum, string $baslik, string $metin): void

@@ -33,7 +33,7 @@ Sonuçları Güncelle > maç sonucu > tahmin değerlendirmesi (Brier, Log Loss) 
 | `app/Security`, `app/Helpers` | Giriş, CSRF, yardımcılar |
 | `database/migrations` | Sürümlü SQL dosyaları |
 | `public`, `views`, `storage` | Web kökü, şablonlar, günlük / önbellek / yedek |
-| `faz0` | Geçici kontrol aracı |
+| `public/bet-kontrol` | Kurulum ekranı ve hosting kontrolü |
 
 ## Veri kaynakları
 

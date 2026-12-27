@@ -1,0 +1,157 @@
+name: Test ve FTPS Deploy (bet.scai.tr)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Testler
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_DATABASE: derspros_bets
+          MARIADB_USER: derspros_sebahattin
+          MARIADB_PASSWORD: "ci'sifre-1"
+          MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: PHP kurulumu
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, curl
+          tools: none
+
+      - name: PHP sözdizimi kontrolü
+        run: find . -type f -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Kurulum testi
+        env:
+          BET_DB_SUNUCU: 127.0.0.1
+          TEST_DB_SIFRE: "ci'sifre-1"
+        run: tests/kurulum_testi.sh
+
+  sertifika:
+    name: FTPS sertifikası
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HOST: ${{ secrets.FTP_HOST || 'talom.wlsrv.com' }}
+    steps:
+      - name: Sunucu sertifikasını doğrula
+        run: |
+          set -uo pipefail
+          for deneme in 1 2 3; do
+            if timeout 30 openssl s_client -connect "$HOST:21" -starttls ftp \
+              -servername "$HOST" -verify_hostname "$HOST" -verify_return_error \
+              </dev/null >sonuc.txt 2>&1; then
+              grep -i '^connecting' sonuc.txt || true
+              openssl x509 -in sonuc.txt -noout -subject -issuer -enddate
+              exit 0
+            fi
+            sleep 5
+          done
+          grep -iE 'verif|connect' sonuc.txt || true
+          # Yalnızca tanı için: sertifikanın hangi adlara ait olduğunu göster (bilgi gönderilmez)
+          timeout 30 openssl s_client -connect "$HOST:21" -starttls ftp -servername "$HOST" </dev/null >sonuc.txt 2>/dev/null
+          openssl x509 -in sonuc.txt -noout -subject -issuer -enddate -ext subjectAltName || true
+          echo "::error::FTPS sunucusunun sertifikası doğrulanamadı. FTP_HOST, sertifikadaki adla aynı olmalı ve sertifika geçerli olmalı."
+          exit 1
+
+  deploy:
+    name: FTPS Dağıtımı
+    needs: [test, sertifika]
+    # Yalnızca deponun varsayılan dalı canlıya gider
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-bet-scai-tr
+      cancel-in-progress: false
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST || 'talom.wlsrv.com' }}
+      REMOTE_DIR: bet.scai.tr
+      SITE: https://bet.scai.tr
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: FTP bilgilerini kontrol et
+        env:
+          FTP_USER: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
+        run: |
+          if [ -z "$FTP_USER" ] || [ -z "$FTP_PASS" ]; then
+            echo "::error::FTP_USER ve FTP_PASS tanımlı değil. Settings > Secrets and variables > Actions bölümünden ekleyin."
+            exit 1
+          fi
+
+      - name: lftp kurulumu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+
+      - name: FTPS ile sunucuya dağıt
+        env:
+          FTP_USER: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
+        run: |
+          set -euo pipefail
+          # Önbellek betiğinin adı tahmin edilemesin ve kayıtlarda görünmesin
+          BETIK="onbellek-$(openssl rand -hex 24).php"
+          echo "::add-mask::$BETIK"
+
+          cat >"$RUNNER_TEMP/ayar.lftp" <<EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate yes
+          set ssl:check-hostname yes
+          set ftp:passive-mode true
+          set ftp:prefer-epsv false
+          set net:timeout 30
+          set net:max-retries 5
+          set net:reconnect-interval-base 8
+          EOF
+
+          # Yalnızca public/ yüklenir. Sunucudaki fazla dosyalar silinmez.
+          # "cd", klasör yoksa dağıtımı durdurur; yanlış yerde klasör açılmaz.
+          lftp -u "$FTP_USER,$FTP_PASS" "ftp://$FTP_HOST:21" <<EOF
+          source $RUNNER_TEMP/ayar.lftp
+          cd $REMOTE_DIR
+          mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep public/ ./
+          put .github/onbellek_temizle.php -o $BETIK
+          bye
+          EOF
+
+          SONUC="$(curl -sS --fail --max-time 30 --retry 3 --retry-delay 3 "$SITE/$BETIK" || true)"
+          echo "PHP önbelleği: ${SONUC:0:1000}"
+          if ! jq -e '.betik_silindi' <<<"$SONUC" >/dev/null 2>&1; then
+            lftp -u "$FTP_USER,$FTP_PASS" "ftp://$FTP_HOST:21" \
+              -e "source $RUNNER_TEMP/ayar.lftp; rm -f $REMOTE_DIR/$BETIK; bye" \
+              || echo "::warning::Geçici önbellek betiği sunucudan silinemedi."
+          fi
+          if ! jq -e '.ok' <<<"$SONUC" >/dev/null 2>&1; then
+            echo "::error::Dosyalar yüklendi ama PHP önbelleği temizlenemedi."
+            exit 1
+          fi
+
+      - name: Canlı siteyi kontrol et
+        run: |
+          set -euo pipefail
+          curl -sSL --fail --max-time 30 --retry 3 "$SITE/" | grep -q 'bet.scai.tr'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/bet-kontrol/inc/ortak.php")" = 403
