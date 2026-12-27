@@ -8,7 +8,8 @@ class Downloader
 {
     private const MAX_BYTES = 6_000_000;
 
-    public function get(string $url): string
+    /** @param list<string> $headers */
+    public function get(string $url, #[\SensitiveParameter] array $headers = []): string
     {
         $body = '';
         $curl = curl_init($url);
@@ -17,6 +18,7 @@ class Downloader
             CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_TIMEOUT => 18,
             CURLOPT_ENCODING => '',
+            CURLOPT_HTTPHEADER => $headers,
             CURLOPT_USERAGENT => 'PHP-cURL',
             CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
                 $body .= $chunk;
@@ -44,6 +46,9 @@ class Downloader
         }
         if ($status === 429) {
             throw new DownloadError('Kaynağın dakikalık istek sınırı doldu. 10 dakika sonra tekrar deneyin.', 'HTTP_429', 429);
+        }
+        if ($status === 401) {
+            throw new DownloadError('Kaynak, API anahtarını kabul etmedi.', 'HTTP_401', 401);
         }
         if ($status !== 200) {
             throw new DownloadError("Kaynak isteği kabul etmedi (HTTP $status).", 'HTTP_' . $status, $status);

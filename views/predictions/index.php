@@ -4,6 +4,7 @@ $market = '';
 $minimum = 0;
 ?>
 <h1 class="page-title">Tahmin Geçmişi</h1>
+<?php $path = '/tahminler'; $sport = 'futbol'; require __DIR__ . '/../analysis/sports.php'; ?>
 <?php if ($summary['played'] > 0): ?>
 <dl class="score mt-0">
     <div><dt>Sonuçlanan maç</dt><dd><?= $summary['played'] ?></dd></div>

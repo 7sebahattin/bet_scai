@@ -30,6 +30,15 @@
         <div class="copy"><input class="form-control" id="komut" readonly value="<?= e($command) ?>"><button class="btn btn-quiet" type="button" data-copy="komut">Kopyala</button></div>
     <?php endif; ?>
 </section>
+<section class="panel mb-4" id="nba">
+    <h2><?= icon('basketbol', 44) ?>NBA anahtarı</h2>
+    <?php if ($hasNbaKey): ?><p>Anahtar kayıtlı. NBA maçları kendiliğinden iniyor.</p><details><summary>Anahtarı değiştir</summary><?php else: ?>
+    <p>NBA verileri için ücretsiz bir anahtar gerekir. <a href="https://app.balldontlie.io/" rel="noreferrer">balldontlie.io</a> adresinde ücretsiz hesap açın, size verilen anahtarı buraya yapıştırın. Ücretli deneme veya kart bilgisi gerekmez.</p><?php endif; ?>
+    <form method="post" action="/veri-kaynaklari" class="copy" autocomplete="off"><?= csrf_field() ?><input type="hidden" name="islem" value="nba-anahtari">
+        <label class="visually-hidden" for="anahtar">balldontlie anahtarı</label><input class="form-control" type="password" id="anahtar" name="anahtar" autocomplete="off" required placeholder="Anahtar"><button class="btn btn-quiet">Kaydet</button></form>
+    <p class="muted small mt-2 mb-0">Anahtar sunucuda, web klasörünün dışındaki bir dosyada durur. Veritabanına ve günlüklere yazılmaz.</p>
+    <?php if ($hasNbaKey): ?></details><?php endif; ?>
+</section>
 <?php if ($failures !== []): ?>
 <section class="panel mb-4">
     <h2>Alınamayanlar</h2>
@@ -48,20 +57,21 @@
 <?php endif; ?>
 <div class="row g-4">
     <div class="col-xl-7"><section class="panel">
-        <h2><?= icon('futbol', 44) ?><?= e($season) ?> sezonu</h2>
-        <?php if ($leagues === []): ?><p class="muted">Henüz veri indirilmedi.</p><?php else: ?>
+        <h2><?= icon('dashboard', 44) ?><?= e($season) ?> sezonu</h2>
+        <?php if ($leagues === [] && $nba === null): ?><p class="muted">Henüz veri indirilmedi.</p><?php else: ?>
         <div class="table-responsive"><table class="table">
             <thead><tr><th>Lig</th><th class="num">Oynanan</th><th class="num">Sonuç bekleyen</th><th class="num">Son sonuç</th></tr></thead>
-            <tbody><?php foreach ($leagues as $l): ?><tr><td><a href="/futbol?lig=<?= e($l['code']) ?>"><?= e($l['name']) ?></a></td><td class="num"><?= (int) $l['finished'] ?> / <?= (int) $l['total'] ?></td><td class="num"><?= (int) $l['waiting'] ?></td><td class="num"><?= $l['last_result'] === null ? '-' : e(date('d.m.Y', (int) strtotime($l['last_result']))) ?></td></tr><?php endforeach; ?></tbody>
+            <tbody><?php foreach ($leagues as $l): ?><tr><td><a href="/futbol?lig=<?= e($l['code']) ?>"><?= e($l['name']) ?></a></td><td class="num"><?= (int) $l['finished'] ?> / <?= (int) $l['total'] ?></td><td class="num"><?= (int) $l['waiting'] ?></td><td class="num"><?= $l['last_result'] === null ? '-' : e(date('d.m.Y', (int) strtotime($l['last_result']))) ?></td></tr><?php endforeach; ?><?php if ($nba !== null): ?><tr><td><a href="/basketbol">NBA</a></td><td class="num"><?= (int) $nba['finished'] ?> / <?= (int) $nba['total'] ?></td><td class="num"><?= (int) $nba['waiting'] ?></td><td class="num"><?= $nba['last_result'] === null ? '-' : e(date('d.m.Y', (int) strtotime($nba['last_result']))) ?></td></tr><?php endif; ?></tbody>
         </table></div>
-        <p class="muted mt-3 mb-0">Geçmiş üç sezondan <?= number($pastResults, 0) ?> maç sonucu kayıtlı.</p><?php endif; ?>
+        <p class="muted mt-3 mb-0">Futbolda geçmiş üç sezondan <?= number($pastResults, 0) ?> maç sonucu kayıtlı.</p><?php endif; ?>
     </section></div>
     <div class="col-xl-5"><section class="panel">
         <h2>Veriler nereden geliyor?</h2>
         <dl class="pairs">
             <div><dt>Bu sezonun sonuçları ve saatleri</dt><dd><a href="https://www.thesportsdb.com/" rel="noreferrer">TheSportsDB</a></dd></div>
+            <div><dt>NBA</dt><dd><a href="https://www.balldontlie.io/" rel="noreferrer">balldontlie</a></dd></div>
             <div><dt>Geçmiş sezonlar ve program</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a></dd></div>
         </dl>
-        <p class="muted mb-0">İkisi de ücretsiz ve anahtarsız.</p>
+        <p class="muted mb-0">Üçü de ücretsiz kullanılır. NBA için kendi ücretsiz anahtarınız gerekir.</p>
     </section></div>
 </div>

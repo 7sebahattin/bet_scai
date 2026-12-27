@@ -45,14 +45,19 @@ php "$kok/tests/ornek_maclar.php"
 for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futbol/takim?id=1' '/veri-kaynaklari'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
-istek "$a/futbol?bolum=sonuclar" | grep -q 'Arsenal' || hata 'maç verisi görünmüyor'
+istek "$a/futbol?bolum=sonuclar" | grep 'Arsenal' >/dev/null || hata 'maç verisi görünmüyor'
 bekle "$(gonder /gunluk-analiz tarih=$gun lig_E0=1 olasilik=50)" 303 'analiz çalışır'
-istek "$a/gunluk-analiz" | grep -q 'yeterli geçmiş sonuç yok' || hata 'yetersiz veri uyarısı'
+istek "$a/gunluk-analiz" | grep 'yeterli geçmiş sonuç yok' >/dev/null || hata 'yetersiz veri uyarısı'
 for y in "/gunluk-analiz?tarih=$gun" '/gunluk-analiz?tarih=bozuk&olasilik=9' '/tahminler?durum=sonuclanan&lig=E0'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
-php "$g/bet_app/app/otomatik.php" | grep -q 'güncellemesi bekliyor' && hata 'zamanlayıcı göç bekliyor sandı'
-istek "$a/veri-kaynaklari" | grep -q 'Zamanlayıcı en son' || hata 'zamanlayıcı kaydı görünmüyor'
+for y in '/basketbol?bolum=siralama' '/gunluk-analiz?spor=basketbol' '/tahminler?spor=basketbol&durum=sonuclanan'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
+bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/basketbol/mac?id=1")" 404 'futbol maçı basketbol sayfasında açılmaz'
+bekle "$(gonder /veri-kaynaklari islem=nba-anahtari anahtar=kisa)" 422 'bozuk NBA anahtarı reddedilir'
+bekle "$(gonder /veri-kaynaklari islem=nba-anahtari anahtar=deneme-anahtari-123456)" 422 'denenemeyen NBA anahtarı kaydedilmez'
+[ ! -e "$g/bet-anahtarlar.php" ] || hata 'denenemeyen anahtar kaydedildi'
+php "$g/bet_app/app/otomatik.php" | grep 'güncellemesi bekliyor' >/dev/null && hata 'zamanlayıcı göç bekliyor sandı'
+istek "$a/veri-kaynaklari" | grep 'Zamanlayıcı en son' >/dev/null || hata 'zamanlayıcı kaydı görünmüyor'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/otomatik)" 419 'jetonsuz otomatik istek reddedilir'
 bekle "$(gonder /veri-kaynaklari islem=baska)" 400 'bilinmeyen işlem'
 bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'

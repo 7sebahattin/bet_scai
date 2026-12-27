@@ -8,7 +8,7 @@ use App\Core\Migrator;
 
 wipe($db);
 $real = new Migrator($db, __DIR__ . '/../database/migrations');
-check(count($real->pending()) === 8 && count($real->migrate()) === 8, 'tüm göçler uygulanır');
+check(count($real->pending()) === 9 && count($real->migrate()) === 9, 'tüm göçler uygulanır');
 check($real->pending() === [] && $real->migrate() === [], 'ikinci çalıştırma değişiklik yapmaz');
 foreach (['users', 'leagues', 'teams', 'players', 'matches', 'match_statistics', 'team_form_snapshots', 'odds_snapshots', 'data_sources',
     'api_request_logs', 'api_usage_daily', 'predictions', 'prediction_features', 'prediction_results', 'bets', 'bankroll', 'bankroll_transactions',

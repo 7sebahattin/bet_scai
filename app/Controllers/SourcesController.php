@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Basketball\NbaFiles;
+use App\Core\ApiKeys;
 use App\Core\App;
 use App\Core\HttpException;
 use App\Core\Request;
@@ -13,6 +15,7 @@ use App\Football\SyncService;
 use App\Football\TeamDirectory;
 use App\Security\Session;
 use App\Services\Automation;
+use App\Services\BasketballService;
 use App\Services\FootballService;
 
 final class SourcesController
@@ -29,6 +32,13 @@ final class SourcesController
                     return $this->page($error);
                 }
                 Session::flash('Takım eşleştirildi. Maçları sonraki güncellemede tamamlanır.');
+                return Response::redirect('/veri-kaynaklari');
+            case 'nba-anahtari':
+                $error = $this->saveNbaKey(trim($request->input('anahtar')));
+                if ($error !== null) {
+                    return $this->page($error);
+                }
+                Session::flash('Anahtar çalışıyor ve kaydedildi. NBA maçları kendiliğinden inecek.');
                 return Response::redirect('/veri-kaynaklari');
             default:
                 throw new HttpException(400, 'Geçersiz istek.');
@@ -53,6 +63,21 @@ final class SourcesController
         return null;
     }
 
+    private function saveNbaKey(#[\SensitiveParameter] string $key): ?string
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{16,100}$/', $key) !== 1) {
+            return 'Anahtarı balldontlie hesabınızdan kopyalayıp eksiksiz yapıştırın.';
+        }
+        $db = App::db();
+        $error = (new SyncService($db))->checkNbaKey($key);
+        if ($error !== null) {
+            return $error . ' Anahtar kaydedilmedi.';
+        }
+        ApiKeys::set(NbaFiles::SOURCE, $key);
+        $db->run('UPDATE data_files f JOIN data_sources d ON d.id = f.data_source_id SET f.failed_at = NULL WHERE d.code = ?', [NbaFiles::SOURCE]);
+        return null;
+    }
+
     private function page(?string $error): Response
     {
         $db = App::db();
@@ -69,6 +94,8 @@ final class SourcesController
             'leagues' => (new FootballService($db))->leagueStatus($label),
             'pastResults' => (int) $db->value("SELECT COUNT(*) FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
                 WHERE p.code = 'football' AND l.is_active = 1 AND m.status = 'finished' AND s.label <> ?", [$label]),
+            'nba' => (new BasketballService($db))->status($label),
+            'hasNbaKey' => ApiKeys::get(NbaFiles::SOURCE) !== null,
             'lastRun' => Automation::lastRun($db),
             'command' => Automation::command(),
             'lastUpdate' => $db->value('SELECT MAX(imported_at) FROM data_files'),

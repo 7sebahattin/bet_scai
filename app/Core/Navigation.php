@@ -22,7 +22,6 @@ final class Navigation
 
     /** Henüz geliştirilmemiş bölümler: yol => [faz, burada ne olacak] */
     public const PLANNED = [
-        '/basketbol' => [4, 'NBA fikstürü, sonuçları ve takım istatistikleri.'],
         '/bahisler' => [5, 'Gerçekten oynadığınız bahislerin kaydı.'],
         '/kasa' => [5, 'Başlangıç kasası, sabit birim tutarı ve kasa hareketleri.'],
         '/performans' => [6, 'Başarı oranı, ROI, Brier Score, Log Loss ve kalibrasyon.'],

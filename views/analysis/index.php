@@ -7,6 +7,7 @@ $confidence = ['low' => 'Güven düşük', 'medium' => 'Güven orta', 'high' => 
 $result = $evaluations['1X2'] ?? null;
 ?>
 <h1 class="page-title">Günlük Analiz</h1>
+<?php $path = '/gunluk-analiz'; $sport = 'futbol'; require __DIR__ . '/sports.php'; ?>
 <?php if ($waiting > 0): ?><div class="alert alert-warning">Oynanmış <?= (int) $waiting ?> maçın sonucu henüz inmemiş. Tahminlerin güncel olması için önce <a href="/veri-kaynaklari">verileri güncelleyin</a>.</div><?php endif; ?>
 <?php if ($days !== []): ?>
 <nav class="tabs days" aria-label="Maç günleri">

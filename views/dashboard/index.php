@@ -27,9 +27,9 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
     <div class="col-xl-7">
         <section class="panel">
             <h2><?= icon('tahminler', 44) ?>Son tahminler</h2>
-            <?php if ($predictions === []): ?>
+            <?php if ($predictions === [] && $nbaPredictions === []): ?>
                 <p class="muted">Henüz tahmin yok. İlk analiz çalışınca tahminler burada listelenir.</p>
-            <?php else: ?>
+            <?php endif; if ($predictions !== []): ?>
                 <div class="table-responsive"><table class="table">
                     <thead><tr><th>Maç</th><th class="num">1</th><th class="num">X</th><th class="num">2</th><th class="num">2.5 Üst</th></tr></thead>
                     <tbody><?php foreach ($predictions as $p): ?>
@@ -38,6 +38,12 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
                             <?php foreach (['p_home', 'p_draw', 'p_away', 'p_over'] as $key): ?><td class="num">%<?= number($p[$key] * 100, 0) ?></td><?php endforeach; ?>
                         </tr>
                     <?php endforeach; ?></tbody>
+                </table></div>
+            <?php endif; if ($nbaPredictions !== []): ?>
+                <div class="table-responsive"><table class="table">
+                    <thead><tr><th>NBA</th><th class="num">Ev</th><th class="num">Dep</th><th class="num">Toplam</th></tr></thead>
+                    <tbody><?php foreach ($nbaPredictions as $p): $f = $p['features']; ?><tr><td><a href="/basketbol/mac?id=<?= (int) $p['id'] ?>"><?= e($p['home']) ?> - <?= e($p['away']) ?></a></td>
+                        <td class="num">%<?= number($f['home_win'] * 100, 0) ?></td><td class="num">%<?= number(100 - $f['home_win'] * 100, 0) ?></td><td class="num"><?= number($f['total'], 0) ?></td></tr><?php endforeach; ?></tbody>
                 </table></div>
             <?php endif; ?>
         </section>

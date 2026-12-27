@@ -6,7 +6,6 @@ namespace App\Services;
 use App\Core\Database;
 use App\Football\DataFiles;
 use App\Prediction\FootballPredictor;
-use RuntimeException;
 
 /** Maç öncesi futbol tahminlerini üretir ve kaydeder. Eski tahminler değiştirilmez, değişen tahmin yeni kayıt olur. */
 final class FootballAnalysis
@@ -17,8 +16,11 @@ final class FootballAnalysis
     /** Bundan az maçı olan takımın tahmini düşük güvenlidir. */
     private const FEW_TEAM_MATCHES = 10;
 
+    private readonly PredictionStore $store;
+
     public function __construct(private readonly Database $db)
     {
+        $this->store = new PredictionStore($db);
     }
 
     /**
@@ -30,44 +32,25 @@ final class FootballAnalysis
      */
     public function run(int $userId, string $date, array $leagues, array $filters): array
     {
-        $version = $this->version();
-        $params = array_map(floatval(...), array_column($this->db->rows('SELECT param_key, param_value FROM model_parameters WHERE model_version_id = ? AND league_id IS NULL', [$version['id']]), 'param_value', 'param_key'));
-        $selections = array_column($this->db->rows("SELECT s.id, s.code FROM market_selections s JOIN markets k ON k.id = s.market_id WHERE k.sport_id = ? AND k.code IN ('1X2', 'TOTAL')", [$version['sport_id']]), 'id', 'code');
+        $version = $this->store->version('football');
+        $params = $this->store->parameters((int) $version['id']);
 
-        return $this->db->transaction(function () use ($userId, $date, $leagues, $filters, $version, $params, $selections): array {
-            $this->db->run('INSERT INTO analysis_sessions (user_id, sport_id, target_date, filters, started_at) VALUES (?, ?, ?, ?, ?)',
-                [$userId, $version['sport_id'], $date, json_encode(['leagues' => $leagues] + $filters, JSON_THROW_ON_ERROR), utc_now()]);
-            $session = (int) $this->db->pdo->lastInsertId();
+        return $this->db->transaction(function () use ($userId, $date, $leagues, $filters, $version, $params): array {
+            $session = $this->store->open($userId, (int) $version['sport_id'], $date, ['leagues' => $leagues] + $filters);
             $result = ['matches' => 0, 'saved' => 0, 'started' => 0, 'problems' => []];
             foreach ($leagues as $league) {
-                $this->league($league, $date, $session, (int) $version['id'], $params, $selections, (float) $filters['min_probability'], $result);
+                $this->league($league, $date, $session, (int) $version['id'], $params, (float) $filters['min_probability'], $result);
             }
-            $this->db->run("UPDATE analysis_sessions SET status = 'completed', match_count = ?, finished_at = ? WHERE id = ?", [$result['matches'], utc_now(), $session]);
+            $this->store->close($session, $result['matches']);
             return $result;
         });
     }
 
-    /** @return array<string, mixed> Kullanılan model sürümü */
-    public function version(): array
-    {
-        return $this->db->row("SELECT v.* FROM model_versions v JOIN sports s ON s.id = v.sport_id WHERE s.code = 'football' AND v.status = 'active' ORDER BY v.id DESC LIMIT 1")
-            ?? throw new RuntimeException('Etkin futbol modeli yok.');
-    }
-
-    /** @return array<string, array<string, mixed>> Sürümün test sonuçları: market kodu => sonuç */
-    public function evaluations(int $versionId): array
-    {
-        $rows = $this->db->rows('SELECT k.code, e.test_from, e.test_to, e.sample_size, e.brier, e.log_loss, e.calibration FROM model_evaluations e JOIN markets k ON k.id = e.market_id
-            WHERE e.model_version_id = ? AND e.league_id IS NULL ORDER BY e.id', [$versionId]);
-        return array_map(static fn (array $r): array => ['calibration' => json_decode($r['calibration'], true)] + $r, array_column($rows, null, 'code'));
-    }
-
     /**
      * @param array<string, float> $params
-     * @param array<string, int> $selections
      * @param array{matches: int, saved: int, started: int, problems: list<string>} $result
      */
-    private function league(string $league, string $date, int $session, int $versionId, array $params, array $selections, float $minimum, array &$result): void
+    private function league(string $league, string $date, int $session, int $versionId, array $params, float $minimum, array &$result): void
     {
         $upcoming = $this->db->rows("SELECT m.id, m.home_team_id AS home, m.away_team_id AS away, h.name AS home_name, a.name AS away_name, m.match_date, m.kickoff_at, s.label, l.id AS league_id
             FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id
@@ -107,31 +90,11 @@ final class FootballAnalysis
             // Canlı sonuçlarla doğrulanana kadar "yüksek" güven verilmez.
             $low = $waiting > 0 || min($teams[0]['known'], $teams[1]['known']) < self::FEW_TEAM_MATCHES;
             $over = $prediction['over'];
-            $result['saved'] += (int) $this->save($session, $versionId, (int) $m['id'], $selections, [
-                'HOME' => $prediction['result'][0], 'DRAW' => $prediction['result'][1], 'AWAY' => $prediction['result'][2], 'OVER' => $over, 'UNDER' => 1 - $over,
+            $result['saved'] += (int) $this->store->save($session, $versionId, (int) $m['id'], [
+                ['1X2:HOME', 0.0, $prediction['result'][0]], ['1X2:DRAW', 0.0, $prediction['result'][1]], ['1X2:AWAY', 0.0, $prediction['result'][2]],
+                ['TOTAL:OVER', FootballPredictor::LINE, $over], ['TOTAL:UNDER', FootballPredictor::LINE, 1 - $over],
             ], $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
         }
-    }
-
-    /** Son kayıtla aynıysa yazmaz. @param array<string, int> $selections @param array<string, float> $probabilities */
-    private function save(int $session, int $versionId, int $matchId, array $selections, array $probabilities, string $confidence, float $minimum, string $features, string $source): bool
-    {
-        $values = array_map(static fn (float $p): string => number_format($p, 8, '.', ''), $probabilities);
-        $last = array_column($this->db->rows('SELECT s.code, p.probability FROM predictions p JOIN market_selections s ON s.id = p.market_selection_id WHERE p.match_id = ? AND p.model_version_id = ?
-            AND p.analysis_session_id = (SELECT MAX(analysis_session_id) FROM predictions WHERE match_id = ? AND model_version_id = ?)', [$matchId, $versionId, $matchId, $versionId]), 'probability', 'code');
-        ksort($last);
-        $compare = $values;
-        ksort($compare);
-        if ($last === $compare) {
-            return false;
-        }
-        foreach ($values as $code => $value) {
-            $this->db->run('INSERT INTO predictions (analysis_session_id, match_id, model_version_id, market_selection_id, line_value, probability, fair_odds, confidence, passed_filters, data_cutoff_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$session, $matchId, $versionId, $selections[$code], in_array($code, ['OVER', 'UNDER'], true) ? FootballPredictor::LINE : 0,
-                $value, number_format(1 / $probabilities[$code], 4, '.', ''), $confidence, (int) ($probabilities[$code] >= $minimum), utc_now(), utc_now()]);
-            $this->db->run("INSERT INTO prediction_features (prediction_id, features, feature_version, source_summary) VALUES (?, ?, '1', ?)", [(int) $this->db->pdo->lastInsertId(), $features, $source]);
-        }
-        return true;
     }
 
     /** @return list<array{day: int, season: int, home: int, away: int, h: int, a: int}> Bilinen sonuçlar, eskiden yeniye */

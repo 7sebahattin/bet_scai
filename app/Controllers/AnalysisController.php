@@ -13,6 +13,7 @@ use App\Security\Session;
 use App\Services\FootballAnalysis;
 use App\Services\FootballService;
 use App\Services\PredictionService;
+use App\Services\PredictionStore;
 use DateTimeImmutable;
 
 final class AnalysisController
@@ -23,9 +24,12 @@ final class AnalysisController
 
     public function daily(Request $request): Response
     {
+        if (($request->method === 'POST' ? $request->input('spor') : $request->query('spor')) === 'basketbol') {
+            return (new BasketballController())->daily($request);
+        }
         $db = App::db();
         $football = new FootballService($db);
-        $analysis = new FootballAnalysis($db);
+        $store = new PredictionStore($db);
         $today = local_time(utc_now(), 'Y-m-d');
         $days = $football->matchDays($today, (new DateTimeImmutable($today))->modify('+' . self::DAYS_AHEAD . ' days')->format('Y-m-d'));
 
@@ -35,8 +39,8 @@ final class AnalysisController
                 Session::flash('En az bir lig seçin.');
                 return Response::redirect('/gunluk-analiz?' . http_build_query(['tarih' => $date]));
             }
-            $result = $analysis->run((int) Auth::user()['id'], $date, $leagues, ['market' => $market, 'min_probability' => $minimum / 100]);
-            Session::flash($this->message($result));
+            $result = (new FootballAnalysis($db))->run((int) Auth::user()['id'], $date, $leagues, ['market' => $market, 'min_probability' => $minimum / 100]);
+            Session::flash(self::message($result));
             $query = ['tarih' => $date, 'pazar' => $market, 'olasilik' => $minimum];
             foreach ($leagues as $league) {
                 $query['lig_' . $league] = 1;
@@ -46,7 +50,7 @@ final class AnalysisController
 
         [$date, $leagues, $market, $minimum] = $this->filters($request->query(...), array_key_first($days) ?? $today);
         $leagues = $leagues ?: array_keys(DataFiles::LEAGUES);
-        $version = $analysis->version();
+        $version = $store->version('football');
         return Response::html(View::render('analysis/index', [
             'title' => 'Günlük Analiz', 'active' => '/gunluk-analiz',
             'days' => $days, 'date' => $date, 'leagues' => $leagues, 'market' => $market, 'minimum' => $minimum,
@@ -54,12 +58,15 @@ final class AnalysisController
             'matches' => $football->dayMatches($date, $leagues),
             'predictions' => array_column((new PredictionService($db))->day($date, $leagues), null, 'id'),
             'waiting' => array_sum(array_column($football->leagueStatus(DataFiles::label(DataFiles::currentSeason())), 'waiting')),
-            'version' => $version, 'evaluations' => $analysis->evaluations((int) $version['id']),
+            'version' => $version, 'evaluations' => $store->evaluations((int) $version['id']),
         ]));
     }
 
     public function history(Request $request): Response
     {
+        if ($request->query('spor') === 'basketbol') {
+            return (new BasketballController())->history($request);
+        }
         $service = new PredictionService(App::db());
         $league = isset(DataFiles::LEAGUES[$request->query('lig')]) ? $request->query('lig') : null;
         $finished = $request->query('durum') === 'sonuclanan';
@@ -84,7 +91,7 @@ final class AnalysisController
     }
 
     /** @param array{matches: int, saved: int, started: int, problems: list<string>} $result */
-    private function message(array $result): string
+    public static function message(array $result): string
     {
         $text = $result['matches'] === 0
             ? 'Analiz edilecek maç bulunamadı.'

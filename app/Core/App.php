@@ -5,6 +5,7 @@ namespace App\Core;
 
 use App\Controllers\AnalysisController;
 use App\Controllers\AuthController;
+use App\Controllers\BasketballController;
 use App\Controllers\DashboardController;
 use App\Controllers\FootballController;
 use App\Controllers\SectionController;
@@ -120,6 +121,15 @@ final class App
         }
         if ($request->path === '/futbol/mac') {
             return (new FootballController())->match($request);
+        }
+        if ($request->path === '/basketbol') {
+            return (new BasketballController())->league($request);
+        }
+        if ($request->path === '/basketbol/takim') {
+            return (new BasketballController())->team($request);
+        }
+        if ($request->path === '/basketbol/mac') {
+            return (new BasketballController())->match($request);
         }
         if (isset(Navigation::PLANNED[$request->path])) {
             return (new SectionController())->show($request->path);

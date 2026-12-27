@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace App\Football;
 
+use App\Basketball\NbaFiles;
+use App\Basketball\NbaImporter;
+use App\Basketball\NbaReader;
+use App\Core\ApiKeys;
 use App\Core\Database;
 use App\Core\Logger;
 use DateTimeImmutable;
@@ -24,6 +28,11 @@ final class SyncService
     private const DAYS_AHEAD = 10;
     /** Uzak haftalar da ara sıra yenilenir; maçlar öne alınabiliyor. */
     private const FAR_ROUND_DAYS = 14;
+
+    /** balldontlie dakikada 5 isteğe izin verir. */
+    private const NBA_PAUSE = 13;
+    /** Oynanmakta olan NBA günleri: bugünden kaç gün öncesi ve sonrası. */
+    private const NBA_DAYS = [-4, 7];
 
     /** @param int $pauseSeconds TheSportsDB dakikada 30 isteğe izin verir; istekler arasında beklenir. */
     public function __construct(private readonly Database $db, private readonly Downloader $downloader = new Downloader(), private readonly int $pauseSeconds = 3)
@@ -56,6 +65,9 @@ final class SyncService
                 $due[$order][$key] = DataFiles::round($round['code'], $season, (int) $round['round']);
             }
         }
+        foreach ($this->nbaFiles($current, $records) as $order => $files) {
+            $due[$order] = ($due[$order] ?? []) + $files;
+        }
         ksort($due);
         $due = array_merge(...array_values($due) ?: [[]]);
 
@@ -76,8 +88,13 @@ final class SyncService
             if ($due === []) {
                 return ['done' => true, 'ok' => true, 'title' => '', 'message' => '', 'left' => 0, 'wait' => 0];
             }
-            $key = (string) array_key_first($due);
-            $wait = $this->limitWait($due[$key]['source']);
+            // Bir kaynak beklerken diğerinin dosyası alınır.
+            $waits = [];
+            foreach ($due as $file) {
+                $waits[$file['source']] ??= $this->sourceWait($file['source']);
+            }
+            $key = (string) array_find_key($due, static fn (array $file): bool => $waits[$file['source']] === min($waits));
+            $wait = min($waits);
             [$ok, $message] = $wait > 0 ? [true, ''] : $this->process($key, $due[$key]);
             $left = $this->due();
             if (!$ok && isset($left[$key])) {
@@ -94,6 +111,61 @@ final class SyncService
     public function failures(): array
     {
         return $this->db->rows('SELECT message, failed_at FROM data_files WHERE failed_at > ? ORDER BY failed_at DESC LIMIT 20', [gmdate('Y-m-d H:i:s', time() - 2 * 86400)]);
+    }
+
+    /** Anahtarı tek istekle dener. @return string|null Kabul edilmediyse nedeni */
+    public function checkNbaKey(#[\SensitiveParameter] string $key): ?string
+    {
+        try {
+            $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [NbaFiles::SOURCE]);
+            $path = '/v1/teams';
+            $this->download((int) $source['id'], NbaFiles::SOURCE, $source['base_url'] . $path, $path, ['Authorization: ' . $key]);
+            return null;
+        } catch (DownloadError $e) {
+            return $e->getMessage();
+        }
+    }
+
+    /** @param array<string, array<string, mixed>> $records @return array<int, array<string, array<string, mixed>>> Öncelik => dosyalar */
+    private function nbaFiles(int $current, array $records): array
+    {
+        if (ApiKeys::get(NbaFiles::SOURCE) === null) {
+            return [];
+        }
+        $today = new DateTimeImmutable(NbaFiles::today());
+        [$near, $far] = array_map(static fn (int $days): string => $today->modify(sprintf('%+d days', $days))->format('Y-m-d'), self::NBA_DAYS);
+        $due = [];
+        for ($season = $current; $season > $current - DataFiles::SEASON_COUNT; $season--) {
+            foreach (NbaFiles::season($season) as $key => $file) {
+                $imported = $records[$key]['imported_at'] ?? null;
+                [$order, $wait] = match (true) {
+                    // Biten günler, son maçtan birkaç gün sonra bir kez daha alınır ve kapanır.
+                    $file['to'] < $near => [$season === $current ? 1 : 2, $imported !== null && substr($imported, 0, 10) > (new DateTimeImmutable($file['to']))->modify('+3 days')->format('Y-m-d') ? null : 0],
+                    $file['from'] <= $far => [1, self::ROUND_HOURS * 3600],
+                    default => [4, self::FAR_ROUND_DAYS * 86400],
+                };
+                if ($imported === null || ($wait !== null && strtotime($imported . ' UTC') <= time() - $wait)) {
+                    $due[$order][$key] = $file;
+                }
+            }
+        }
+        return $due;
+    }
+
+    /** @param array<string, mixed> $file */
+    private function importNba(int $sourceId, string $baseUrl, array $file): string
+    {
+        $games = [];
+        $cursor = null;
+        do {
+            if ($cursor !== null && $this->pauseSeconds > 0) {
+                sleep(self::NBA_PAUSE);
+            }
+            $path = $file['path'] . ($cursor === null ? '' : "&cursor=$cursor");
+            [$page, $cursor] = NbaReader::games($this->download($sourceId, NbaFiles::SOURCE, $baseUrl . $path, $path, ['Authorization: ' . ApiKeys::get(NbaFiles::SOURCE)]));
+            array_push($games, ...$page);
+        } while ($cursor !== null);
+        return (new NbaImporter($this->db))->import($games, $file['season']);
     }
 
     /** @return list<array<string, mixed>> Bitmemiş maçı olan haftalar */
@@ -128,6 +200,17 @@ final class SyncService
             AND r.id > (SELECT COALESCE(MAX(o.id), 0) FROM api_request_logs o WHERE o.data_source_id = d.id AND o.error_code IS NULL)', [$source, gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
     }
 
+    /** Bu kaynağa yeni istek için kaç saniye beklenmeli? */
+    private function sourceWait(string $source): int
+    {
+        $wait = $this->limitWait($source);
+        if ($source === NbaFiles::SOURCE && $this->pauseSeconds > 0) {
+            $last = $this->db->value('SELECT MAX(r.requested_at) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ?', [$source]);
+            $wait = max($wait, $last === null ? 0 : strtotime($last . ' UTC') + self::NBA_PAUSE - time());
+        }
+        return $wait;
+    }
+
     /** İstek sınırı dolduysa kaç saniye daha beklenmeli? */
     private function limitWait(string $source): int
     {
@@ -141,11 +224,7 @@ final class SyncService
         $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [$file['source']]);
         $this->db->run('INSERT IGNORE INTO data_files (file_key, data_source_id) VALUES (?, ?)', [$key, $source['id']]);
         try {
-            $content = $this->download((int) $source['id'], $file['source'], $source['base_url'] . $file['path'], $file['path']);
-            $matches = $file['source'] === 'openfootball'
-                ? SourceReader::openfootball($content, $file['league'])
-                : SourceReader::theSportsDb($content, $file['league'], $file['season']);
-            $message = (new MatchImporter($this->db))->import($matches, $file['source'], $file['league'], $file['season']);
+            $message = $file['source'] === NbaFiles::SOURCE ? $this->importNba((int) $source['id'], $source['base_url'], $file) : $this->importFootball((int) $source['id'], $source['base_url'], $file);
             $this->db->run('UPDATE data_files SET downloaded_at = ?, imported_at = ?, failed_at = NULL, message = ? WHERE file_key = ?', [utc_now(), utc_now(), $message, $key]);
             return [true, $message];
         } catch (Throwable $e) {
@@ -162,7 +241,18 @@ final class SyncService
         }
     }
 
-    private function download(int $sourceId, string $source, string $url, string $endpoint): string
+    /** @param array<string, mixed> $file */
+    private function importFootball(int $sourceId, string $baseUrl, array $file): string
+    {
+        $content = $this->download($sourceId, $file['source'], $baseUrl . $file['path'], $file['path']);
+        $matches = $file['source'] === 'openfootball'
+            ? SourceReader::openfootball($content, $file['league'])
+            : SourceReader::theSportsDb($content, $file['league'], $file['season']);
+        return (new MatchImporter($this->db))->import($matches, $file['source'], $file['league'], $file['season']);
+    }
+
+    /** @param list<string> $headers Günlüğe yazılmaz */
+    private function download(int $sourceId, string $source, string $url, string $endpoint, #[\SensitiveParameter] array $headers = []): string
     {
         if ($source === 'thesportsdb') {
             $last = $this->db->value('SELECT MAX(requested_at) FROM api_request_logs WHERE data_source_id = ?', [$sourceId]);
@@ -176,7 +266,7 @@ final class SyncService
         $status = 200;
         $error = null;
         try {
-            return $this->downloader->get($url);
+            return $this->downloader->get($url, $headers);
         } catch (DownloadError $e) {
             $status = $e->httpStatus;
             $error = $e->logCode;
