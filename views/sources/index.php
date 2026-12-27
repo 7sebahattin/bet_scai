@@ -8,7 +8,7 @@
             if ($due === 0) {
                 echo $failures === [] ? 'Her şey güncel.' : 'Şu an denenecek bir şey yok. Alınamayanlar 10 dakika sonra yeniden denenebilir.';
             } elseif ($lastUpdate === null) {
-                echo 'İlk güncelleme beş ligin dört sezonunu indirir ve birkaç dakika sürer. Bitene kadar bu sayfayı açık tutun.';
+                echo 'İlk güncelleme beş ligin dört sezonunu indirir ve yaklaşık 15 dakika sürer. Bitene kadar bu sayfayı açık tutun.';
             } else {
                 echo 'Yeni sonuçlar için ' . $due . ' istek gerekiyor.';
             }

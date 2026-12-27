@@ -130,5 +130,20 @@ $fake->answer = static fn (string $url): string => throw new DownloadError('Kayn
 while (!$sync->next()['done']) {
 }
 check(count($fake->urls) === 4, 'yanıt vermeyen kaynak üç denemeden sonra bırakılır');
+
+// İstek sınırı: dosya sırada kalır, bekleme bitmeden istek gitmez, dört denemeden sonra durulur
+$db->run('DELETE FROM api_request_logs');
+$db->run('UPDATE data_files SET failed_at = NULL');
+$fake->urls = [];
+$fake->answer = static fn (string $url): string => throw new DownloadError('Sınır doldu.', 'HTTP_429', 429);
+$before = count($sync->due());
+$result = $sync->next();
+check($result['ok'] && !$result['done'] && $result['wait'] > 60 && $result['left'] === $before && $sync->failures() === [], 'sınır dolunca beklenir');
+check($sync->next()['wait'] > 55 && count($fake->urls) === 1, 'beklerken istek gitmez');
+for ($i = 0; $i < 3; $i++) {
+    $db->run('UPDATE api_request_logs SET requested_at = ?', [gmdate('Y-m-d H:i:s', time() - 70)]);
+    $result = $sync->next();
+}
+check(!$result['ok'] && $result['wait'] === 0 && $sync->next()['done'] && count($fake->urls) === 4 && count($sync->failures()) === 1, 'dördüncü kez dolunca durulur');
 wipe($db);
 echo "Tüm futbol testleri geçti.\n";

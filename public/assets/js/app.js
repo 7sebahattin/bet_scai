@@ -56,6 +56,13 @@
           if (!result.ok) { addError(result.message); }
           break;
         }
+        if (result.wait > 0) {
+          for (var seconds = result.wait; seconds > 0; seconds--) {
+            text.textContent = 'Kaynağın dakikalık istek sınırı doldu. ' + seconds + ' saniye sonra kendiliğinden sürecek. (' + done + ' / ' + (done + result.left) + ')';
+            await new Promise(function (resolve) { setTimeout(resolve, 1000); });
+          }
+          continue;
+        }
         done++;
         bar.max = done + result.left;
         bar.value = done;

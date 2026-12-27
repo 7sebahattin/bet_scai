@@ -5,11 +5,12 @@ Ligler: Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Bu sezon ve önce
 | Kaynak | Alınan | Sıklık |
 |---|---|---|
 | openfootball (CC0) | Geçmiş sezonların sonuçları, bu sezonun programı | Biten sezon bir kez, süren sezon günde en çok 1 |
-| TheSportsDB (açık anahtar: 123) | Bu sezonun sonuçları, yakın maçların kesin saatleri, geçmişin eksik sonuçları | Yakın haftalar en çok 3 saatte, uzak haftalar 14 günde bir, istekler arası 2 saniye |
+| TheSportsDB (açık anahtar: 123) | Bu sezonun sonuçları, yakın maçların kesin saatleri, geçmişin eksik sonuçları | Yakın haftalar en çok 3 saatte, uzak haftalar 14 günde bir, istekler arası 3 saniye |
 
 - İndirme yalnızca Veri Kaynakları ekranındaki düğmeyle başlar. Tarayıcı, iş bitene kadar sıradaki dosyayı ister; yarıda kesilirse kaldığı yerden sürer.
 - "Yakın hafta": tarihi 10 gün içinde veya geçmişte olup sonucu gelmemiş maçı bulunan hafta. Uzak haftalar, öne alınan maçlar kaçmasın diye yenilenir.
-- Kaynak 401, 403 veya 429 yanıtı verirse ya da üç kez üst üste yanıt vermezse 10 dakika denenmez. Engel aşılmaya çalışılmaz.
+- İstek sınırı dolarsa (429) ekran 65 saniye bekleyip kendiliğinden sürer. 10 dakikada dört kez dolarsa durur.
+- Kaynak 401 veya 403 yanıtı verirse ya da üç kez üst üste yanıt vermezse 10 dakika denenmez. Engel aşılmaya çalışılmaz.
 - Biten maçın sonucunu başka kaynak değiştiremez. Yaklaşık program tarihi "Tarih kesin değil" diye gösterilir.
 - Saatler veritabanında UTC, ekranda İstanbul saatidir.
 - Kod: `app/Football/`. Takım adı eşlemesi: `app/Data/football_teams.php`. Eşleşmeyen ad, Veri Kaynakları ekranında elle seçilir.

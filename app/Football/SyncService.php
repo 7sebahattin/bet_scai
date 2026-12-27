@@ -13,6 +13,9 @@ use Throwable;
 final class SyncService
 {
     private const RETRY_MINUTES = 10;
+    /** İstek sınırı dolunca beklenen süre ve 10 dakika içinde en çok kaç kez bekleneceği. */
+    private const LIMIT_WAIT = 65;
+    private const LIMIT_TRIES = 4;
     /** Oynanan haftalar en çok bu sıklıkta yenilenir. */
     private const ROUND_HOURS = 3;
     /** Bugünden kaç gün sonrasına kadarki haftaların kesin saati alınır. */
@@ -21,7 +24,7 @@ final class SyncService
     private const FAR_ROUND_DAYS = 14;
 
     /** @param int $pauseSeconds TheSportsDB dakikada 30 isteğe izin verir; istekler arasında beklenir. */
-    public function __construct(private readonly Database $db, private readonly Downloader $downloader = new Downloader(), private readonly int $pauseSeconds = 2)
+    public function __construct(private readonly Database $db, private readonly Downloader $downloader = new Downloader(), private readonly int $pauseSeconds = 3)
     {
     }
 
@@ -60,20 +63,26 @@ final class SyncService
         return array_filter($due, static fn (array $file, string $key): bool => !isset($blocked[$file['source']]) && ($records[$key]['failed_at'] ?? '') < $since, ARRAY_FILTER_USE_BOTH);
     }
 
-    /** @return array{done: bool, ok: bool, title: string, message: string, left: int} */
+    /** @return array{done: bool, ok: bool, title: string, message: string, left: int, wait: int} wait: sonraki istekten önce beklenecek saniye */
     public function next(): array
     {
         if ((int) $this->db->value("SELECT GET_LOCK('bet_scai_sync', 5)") !== 1) {
-            return ['done' => true, 'ok' => false, 'title' => '', 'message' => 'Başka bir güncelleme sürüyor. Bitince tekrar deneyin.', 'left' => 0];
+            return ['done' => true, 'ok' => false, 'title' => '', 'message' => 'Başka bir güncelleme sürüyor. Bitince tekrar deneyin.', 'left' => 0, 'wait' => 0];
         }
         try {
             $due = $this->due();
             if ($due === []) {
-                return ['done' => true, 'ok' => true, 'title' => '', 'message' => '', 'left' => 0];
+                return ['done' => true, 'ok' => true, 'title' => '', 'message' => '', 'left' => 0, 'wait' => 0];
             }
             $key = (string) array_key_first($due);
-            [$ok, $message] = $this->process($key, $due[$key]);
-            return ['done' => false, 'ok' => $ok, 'title' => $due[$key]['title'], 'message' => $message, 'left' => count($this->due())];
+            $wait = $this->limitWait($due[$key]['source']);
+            [$ok, $message] = $wait > 0 ? [true, ''] : $this->process($key, $due[$key]);
+            $left = $this->due();
+            if (!$ok && isset($left[$key])) {
+                // İstek sınırı doldu: dosya sırada kalır, süre dolunca yeniden istenir.
+                [$ok, $wait] = [true, $this->limitWait($due[$key]['source'])];
+            }
+            return ['done' => false, 'ok' => $ok, 'title' => $due[$key]['title'], 'message' => $message, 'left' => count($left), 'wait' => $wait];
         } finally {
             $this->db->value("SELECT RELEASE_LOCK('bet_scai_sync')");
         }
@@ -101,13 +110,27 @@ final class SyncService
         foreach ($this->db->rows('SELECT id, code FROM data_sources WHERE is_active = 1') as $source) {
             $last = $this->db->rows('SELECT http_status FROM api_request_logs WHERE data_source_id = ? AND requested_at > ? ORDER BY id DESC LIMIT 3',
                 [$source['id'], gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
-            $refused = in_array((int) ($last[0]['http_status'] ?? 0), [401, 403, 429], true);
+            $refused = in_array((int) ($last[0]['http_status'] ?? 0), [401, 403], true) || $this->limitHits($source['code']) >= self::LIMIT_TRIES;
             $silent = count($last) === 3 && array_filter(array_column($last, 'http_status')) === [];
             if ($refused || $silent) {
                 $blocked[$source['code']] = true;
             }
         }
         return $blocked;
+    }
+
+    /** Son 10 dakikada kaç kez istek sınırına takıldık? */
+    private function limitHits(string $source): int
+    {
+        return (int) $this->db->value('SELECT COUNT(*) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status = 429 AND r.requested_at > ?',
+            [$source, gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
+    }
+
+    /** İstek sınırı dolduysa kaç saniye daha beklenmeli? */
+    private function limitWait(string $source): int
+    {
+        $last = $this->db->value('SELECT MAX(r.requested_at) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status = 429', [$source]);
+        return $last === null ? 0 : max(0, strtotime($last . ' UTC') + self::LIMIT_WAIT - time());
     }
 
     /** @param array<string, mixed> $file @return array{bool, string} */
@@ -124,6 +147,9 @@ final class SyncService
             $this->db->run('UPDATE data_files SET downloaded_at = ?, imported_at = ?, failed_at = NULL, message = ? WHERE file_key = ?', [utc_now(), utc_now(), $message, $key]);
             return [true, $message];
         } catch (Throwable $e) {
+            if ($e instanceof DownloadError && $e->httpStatus === 429 && $this->limitHits($file['source']) < self::LIMIT_TRIES) {
+                return [false, $e->getMessage()];
+            }
             $known = $e instanceof DownloadError || $e instanceof FormatError;
             if (!$known) {
                 Logger::exception($e);
