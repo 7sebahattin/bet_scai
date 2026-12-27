@@ -165,3 +165,5 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .confidence{grid-column:1/-1;font-size:.88rem;color:var(--muted);margin-top:-.4rem}
 .confidence.low{color:var(--loss)}
 @media(max-width:700px){.pick{grid-template-columns:minmax(0,1fr)}.pick-match,.pick>:nth-last-child(2):nth-child(2){grid-row:auto}.confidence{margin:0}.filters>div{flex:1 1 40%}.filters .btn-main{width:100%}}
+.sync-note{margin:0;font-size:.88rem;color:var(--muted);overflow-wrap:anywhere}
+.copy{display:flex;gap:.75rem}.copy .btn{flex:none}.copy input{font-size:.92rem}

@@ -1,23 +1,34 @@
 <h1 class="page-title">Veri Kaynakları</h1>
 <?php if ($error !== null): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>
-<section class="panel sync mb-4">
+<section class="panel sync mb-4"<?= $due > 0 ? ' data-sync' : '' ?>>
     <?= icon('kaynaklar', 96) ?>
     <div>
-        <h2>Futbol verileri</h2>
+        <h2>Veriler</h2>
         <p class="muted" data-sync-text aria-live="polite"><?php
             if ($due === 0) {
                 echo $failures === [] ? 'Her şey güncel.' : 'Şu an denenecek bir şey yok. Alınamayanlar 10 dakika sonra yeniden denenebilir.';
             } elseif ($lastUpdate === null) {
-                echo 'İlk güncelleme beş ligin dört sezonunu indirir ve yaklaşık 15 dakika sürer. Bitene kadar bu sayfayı açık tutun.';
+                echo 'İlk güncelleme beş ligin dört sezonunu indirir ve yaklaşık 15 dakika sürer. Kendiliğinden başlar.';
             } else {
-                echo 'Yeni sonuçlar için ' . $due . ' istek gerekiyor.';
+                echo $due . ' dosya sırada, indirme kendiliğinden sürüyor.';
             }
         ?></p>
         <progress max="1" value="0" hidden data-sync-bar aria-label="Güncelleme ilerlemesi"></progress>
-        <?php if ($due > 0): ?><form method="post" action="/veri-kaynaklari" data-sync><?= csrf_field() ?><input type="hidden" name="islem" value="siradaki"><button class="btn btn-main">Verileri güncelle</button></form><noscript><p class="mt-2">Güncelleme için tarayıcıda JavaScript açık olmalı.</p></noscript><?php endif; ?>
         <?php if ($lastUpdate !== null): ?><p class="muted small mt-3 mb-0">Son güncelleme: <?= e(local_time($lastUpdate)) ?></p><?php endif; ?>
         <ul class="files" data-sync-errors hidden></ul>
     </div>
+</section>
+<section class="panel mb-4">
+    <h2>Siz yokken de indirsin</h2>
+    <?php $running = $lastRun !== null && strtotime($lastRun . ' UTC') > time() - 7200; ?>
+    <?php if ($running): ?>
+        <p class="mb-0"><strong class="gain">Çalışıyor.</strong> Zamanlayıcı en son <?= e(local_time($lastRun)) ?> itibarıyla verileri denetledi.</p>
+    <?php else: ?>
+        <p><?= $lastRun === null ? 'Site açıkken veriler kendiliğinden iner. Site kapalıyken de inmesi için hosting panelinde bir kez zamanlayıcı kurun:' : '<strong class="loss">Durmuş görünüyor.</strong> Zamanlayıcı en son ' . e(local_time($lastRun)) . ' çalıştı. Hosting panelindeki Cron İşleri kaydını kontrol edin:' ?></p>
+        <ol><li>cPanel'de <strong>Cron İşleri</strong> (Cron Jobs) ekranını açın.</li><li>Ortak ayarlardan <strong>On beş dakikada bir</strong> (Once Per Fifteen Minutes) seçin.</li><li>Komut alanına aşağıdaki satırı yapıştırıp ekleyin.</li></ol>
+        <label class="form-label mt-0" for="komut">Komut</label>
+        <div class="copy"><input class="form-control" id="komut" readonly value="<?= e($command) ?>"><button class="btn btn-quiet" type="button" data-copy="komut">Kopyala</button></div>
+    <?php endif; ?>
 </section>
 <?php if ($failures !== []): ?>
 <section class="panel mb-4">
@@ -51,6 +62,6 @@
             <div><dt>Bu sezonun sonuçları ve saatleri</dt><dd><a href="https://www.thesportsdb.com/" rel="noreferrer">TheSportsDB</a></dd></div>
             <div><dt>Geçmiş sezonlar ve program</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a></dd></div>
         </dl>
-        <p class="muted mb-0">İkisi de ücretsiz ve anahtarsız. Yalnızca düğmeye bastığınızda istek gönderilir.</p>
+        <p class="muted mb-0">İkisi de ücretsiz ve anahtarsız.</p>
     </section></div>
 </div>

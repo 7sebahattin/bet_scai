@@ -12,6 +12,7 @@ use App\Controllers\SettingsController;
 use App\Controllers\SetupController;
 use App\Controllers\SourcesController;
 use App\Controllers\UpdateController;
+use App\Football\SyncService;
 use App\Security\Auth;
 use App\Security\Csrf;
 use App\Security\Session;
@@ -94,6 +95,10 @@ final class App
         }
         if ($request->path === '/veri-kaynaklari') {
             return (new SourcesController())->handle($request);
+        }
+        if ($request->path === '/otomatik' && $request->method === 'POST') {
+            Session::release();
+            return Response::json((new SyncService(self::db()))->next());
         }
         if ($request->path === '/gunluk-analiz') {
             return (new AnalysisController())->daily($request);

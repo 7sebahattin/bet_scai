@@ -24,6 +24,7 @@ require __DIR__ . '/head.php';
                 <a href="<?= e($path) ?>"<?= $path === $active ? ' aria-current="page"' : '' ?>><?= icon($menuIcon, 28) ?><?= e($name) ?></a>
             <?php endforeach; ?>
         </nav>
+        <p class="sync-note" data-background-sync="<?= e(App\Security\Csrf::token()) ?>" hidden></p>
         <form method="post" action="/cikis"><?= csrf_field() ?><button class="btn btn-quiet w-100">Çıkış yap</button></form>
     </aside>
     <main id="icerik">

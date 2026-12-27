@@ -22,55 +22,76 @@
     select.addEventListener('change', function () { select.form.submit(); });
   });
 
-  // Veri güncelleme: sunucu her istekte sıradaki dosyayı işler, kalan sayısını döner.
-  var sync = document.querySelector('[data-sync]');
-  if (sync) {
-    sync.addEventListener('submit', async function (event) {
-      event.preventDefault();
-      var text = document.querySelector('[data-sync-text]');
-      var bar = document.querySelector('[data-sync-bar]');
-      var errors = document.querySelector('[data-sync-errors]');
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var field = document.getElementById(button.dataset.copy);
+      field.select();
+      navigator.clipboard.writeText(field.value).then(function () { button.textContent = 'Kopyalandı'; });
+    });
+  });
+
+  // Veriler site açıkken kendiliğinden iner. Sunucu her istekte sıradaki dosyayı işler, kalan sayısını döner.
+  // Aynı anda tek sekme çalışır; indirilecek bir şey yoksa 10 dakika sonra yeniden bakılır.
+  var note = document.querySelector('[data-background-sync]');
+  if (note) {
+    var panel = document.querySelector('[data-sync]');
+    var tab = String(Math.random());
+    var sleep = function (seconds) { return new Promise(function (resolve) { setTimeout(resolve, seconds * 1000); }); };
+    var read = function (key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (error) { return {}; } };
+    var write = function (key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* gizli pencere */ } };
+    var show = function (text, done, left) {
+      note.hidden = text === '';
+      note.textContent = text;
+      if (panel && text !== '') {
+        panel.querySelector('[data-sync-text]').textContent = text;
+        var bar = panel.querySelector('[data-sync-bar]');
+        bar.hidden = false;
+        bar.max = Math.max(1, done + left);
+        bar.value = done;
+      }
+    };
+    var download = async function () {
       var done = 0;
-      var failed = 0;
-      var addError = function (message) {
-        var row = document.createElement('li');
-        row.className = 'loss';
-        row.textContent = message;
-        errors.append(row);
-        errors.hidden = false;
-        failed++;
-      };
-      sync.hidden = true;
-      bar.hidden = false;
-      text.textContent = 'Başlıyor. Bitene kadar bu sayfayı açık tutun.';
       while (true) {
-        var result;
-        try {
-          var response = await fetch('/veri-kaynaklari', { method: 'POST', body: new FormData(sync), headers: { Accept: 'application/json' } });
-          result = await response.json();
-        } catch (error) {
-          addError('Sunucudan yanıt alınamadı. Sayfayı yenileyip kaldığı yerden sürdürebilirsiniz.');
-          break;
-        }
-        if (result.done) {
-          if (!result.ok) { addError(result.message); }
-          break;
-        }
+        write('indiren', { tab: tab, time: Date.now() });
+        var response = await fetch('/otomatik', { method: 'POST', body: new URLSearchParams({ _token: note.dataset.backgroundSync }), headers: { Accept: 'application/json' } });
+        if (!response.ok || response.redirected) { throw new Error('yanıt yok'); }
+        var result = await response.json();
+        if (result.done) { break; }
         if (result.wait > 0) {
           for (var seconds = result.wait; seconds > 0; seconds--) {
-            text.textContent = 'Kaynağın dakikalık istek sınırı doldu. ' + seconds + ' saniye sonra kendiliğinden sürecek. (' + done + ' / ' + (done + result.left) + ')';
-            await new Promise(function (resolve) { setTimeout(resolve, 1000); });
+            show('Kaynağın sınırı için bekleniyor: ' + seconds + ' sn, ' + result.left + ' dosya kaldı', done, result.left);
+            if (seconds % 10 === 0) { write('indiren', { tab: tab, time: Date.now() }); }
+            await sleep(1);
           }
           continue;
         }
         done++;
-        bar.max = done + result.left;
-        bar.value = done;
-        text.textContent = result.title + ' (' + done + ' / ' + (done + result.left) + ')';
-        if (!result.ok) { addError(result.title + ': ' + result.message); }
+        show('Veriler iniyor: ' + result.title + ', ' + result.left + ' dosya kaldı', done, result.left);
       }
-      if (failed === 0) { location.reload(); return; }
-      text.textContent = 'Güncelleme bitti, bazı veriler alınamadı:';
-    });
+      return done;
+    };
+    (async function () {
+      await sleep(panel ? 0 : 2);
+      while (true) {
+        var active = read('indiren');
+        var busy = active.tab !== tab && Date.now() - (active.time || 0) < 45000;
+        if (!busy && (panel || Date.now() - (read('denetim').time || 0) > 600000)) {
+          try {
+            var count = await download();
+            write('denetim', { time: Date.now() });
+            write('indiren', {});
+            show('', 0, 0);
+            if (panel && count > 0) { location.reload(); return; }
+            panel = null;
+          } catch (error) {
+            show('', 0, 0);
+            write('denetim', { time: Date.now() });
+            panel = null;
+          }
+        }
+        await sleep(30);
+      }
+    }());
   }
 }());

@@ -51,6 +51,9 @@ istek "$a/gunluk-analiz" | grep -q 'yeterli geçmiş sonuç yok' || hata 'yeters
 for y in "/gunluk-analiz?tarih=$gun" '/gunluk-analiz?tarih=bozuk&olasilik=9' '/tahminler?durum=sonuclanan&lig=E0'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
+php "$g/bet_app/app/otomatik.php" | grep -q 'güncellemesi bekliyor' && hata 'zamanlayıcı göç bekliyor sandı'
+istek "$a/veri-kaynaklari" | grep -q 'Zamanlayıcı en son' || hata 'zamanlayıcı kaydı görünmüyor'
+bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/otomatik)" 419 'jetonsuz otomatik istek reddedilir'
 bekle "$(gonder /veri-kaynaklari islem=baska)" 400 'bilinmeyen işlem'
 bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/cikis)" 419 'CSRF jetonsuz istek reddedilir'

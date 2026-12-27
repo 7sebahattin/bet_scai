@@ -12,6 +12,7 @@ use App\Football\FormatError;
 use App\Football\MatchImporter;
 use App\Football\SourceReader;
 use App\Football\SyncService;
+use App\Services\Automation;
 use App\Services\FootballService;
 
 wipe($db);
@@ -150,5 +151,17 @@ $db->run('UPDATE api_request_logs SET requested_at = ?', [gmdate('Y-m-d H:i:s', 
 $db->run("INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, requested_at) SELECT data_source_id, '/x', params_hash, 200, requested_at FROM api_request_logs LIMIT 1");
 $result = $sync->next();
 check($result['ok'] && $result['wait'] > 60, 'arada veri alındıysa sayaç sıfırlanır, indirme sürer');
+
+// Zamanlayıcı turu
+$db->run('DELETE FROM api_request_logs');
+$db->run('DELETE FROM data_files');
+$fake->answer = static fn (string $url): string => str_contains($url, 'thesportsdb') ? $events([$ts(7, "{$today}T01:00:00", 'Sevilla', 'Barcelona', '1', '3')]) : $program([$of(7, $today, null, 'Sevilla FC', 'FC Barcelona', [1, 1])]);
+check(Automation::lastRun($db) === null, 'zamanlayıcı henüz çalışmadı');
+$result = Automation::run($db, $sync, 30);
+check($result['done'] === 20 && $result['failed'] === 0 && $result['left'] === 0 && Automation::lastRun($db) !== null, 'zamanlayıcı bütün sırayı bitirir');
+$db->run("DELETE FROM data_files WHERE file_key LIKE 'sezon-%'");
+$fake->answer = static fn (string $url): string => throw new DownloadError('Sınır doldu.', 'HTTP_429', 429);
+$start = time();
+check(Automation::run($db, $sync, 5)['left'] === 20 && time() - $start < 4, 'bekleme tura sığmazsa sonraki tura bırakılır');
 wipe($db);
 echo "Tüm futbol testleri geçti.\n";

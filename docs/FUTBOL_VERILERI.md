@@ -7,7 +7,7 @@ Ligler: Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Bu sezon ve önce
 | openfootball (CC0) | Geçmiş sezonların sonuçları, bu sezonun programı | Biten sezon bir kez, süren sezon günde en çok 1 |
 | TheSportsDB (açık anahtar: 123) | Bu sezonun sonuçları, yakın maçların kesin saatleri, geçmişin eksik sonuçları | Yakın haftalar en çok 3 saatte, uzak haftalar 14 günde bir, istekler arası 3 saniye |
 
-- İndirme yalnızca Veri Kaynakları ekranındaki düğmeyle başlar. Tarayıcı, iş bitene kadar sıradaki dosyayı ister; yarıda kesilirse kaldığı yerden sürer.
+- İndirme kendiliğinden yapılır: hosting zamanlayıcısı (`app/otomatik.php`, 15 dakikada bir) ve açık sayfalar sıradaki dosyayı ister. Aynı anda yalnızca biri çalışır; yarıda kesilirse kaldığı yerden sürer.
 - "Yakın hafta": tarihi 10 gün içinde veya geçmişte olup sonucu gelmemiş maçı bulunan hafta. Uzak haftalar, öne alınan maçlar kaçmasın diye yenilenir.
 - İstek sınırı dolarsa (429) ekran 65 saniye bekleyip kendiliğinden sürer. Sonraki 10 dakika istekler arası 6 saniyeye çıkar. Arada hiç veri alınamadan dört kez dolarsa durur.
 - Kaynak 401 veya 403 yanıtı verirse ya da üç kez üst üste yanıt vermezse 10 dakika denenmez. Engel aşılmaya çalışılmaz.

@@ -12,6 +12,7 @@ use App\Football\DataFiles;
 use App\Football\SyncService;
 use App\Football\TeamDirectory;
 use App\Security\Session;
+use App\Services\Automation;
 use App\Services\FootballService;
 
 final class SourcesController
@@ -22,8 +23,6 @@ final class SourcesController
             return $this->page(null);
         }
         switch ($request->input('islem')) {
-            case 'siradaki':
-                return Response::json((new SyncService(App::db()))->next());
             case 'eslestir':
                 $error = $this->linkTeam($request);
                 if ($error !== null) {
@@ -70,6 +69,8 @@ final class SourcesController
             'leagues' => (new FootballService($db))->leagueStatus($label),
             'pastResults' => (int) $db->value("SELECT COUNT(*) FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
                 WHERE p.code = 'football' AND l.is_active = 1 AND m.status = 'finished' AND s.label <> ?", [$label]),
+            'lastRun' => Automation::lastRun($db),
+            'command' => Automation::command(),
             'lastUpdate' => $db->value('SELECT MAX(imported_at) FROM data_files'),
             'unmatched' => $unmatched,
             'teams' => $unmatched === [] ? [] : $db->rows("SELECT t.id, t.name, t.country FROM teams t JOIN sports s ON s.id = t.sport_id WHERE s.code = 'football' ORDER BY t.name"),

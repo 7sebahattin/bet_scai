@@ -9,7 +9,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
 
-/** Düğmeye basılınca sıradaki dosyayı indirir ve işler. Arka planda kendiliğinden çalışmaz. */
+/** Sıradaki dosyayı indirir ve işler. Zamanlayıcı ve açık sayfalar çağırır; aynı anda yalnızca biri çalışır. */
 final class SyncService
 {
     private const RETRY_MINUTES = 10;

@@ -42,6 +42,12 @@ final class Session
         $_SESSION['rotated'] ??= $now;
     }
 
+    /** Oturum dosyasını bırakır; uzun süren istek diğer sayfaları bekletmez. */
+    public static function release(): void
+    {
+        session_write_close();
+    }
+
     /** Oturumu boşaltır ve yeni kimlik verir. */
     public static function reset(): void
     {
