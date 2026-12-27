@@ -6,76 +6,59 @@ namespace App\Football;
 use DateTimeImmutable;
 use DateTimeZone;
 
-/** İndirilecek dosyaların listesi. Lig kodları football-data.co.uk ile aynıdır. */
+/** Ligler ve sezonlar. */
 final class DataFiles
 {
-    /** Kod => [ad, yerel saat dilimi, openfootball yolu; %s sezon] */
+    /** Kod => [ad, yerel saat dilimi, openfootball dosyası, TheSportsDB numarası] */
     public const LEAGUES = [
-        'T1' => ['Süper Lig', 'Europe/Istanbul', '/europe/master/turkey/%s_tr1.txt'],
-        'E0' => ['Premier League', 'Europe/London', '/football.json/master/%s/en.1.json'],
-        'SP1' => ['La Liga', 'Europe/Madrid', '/football.json/master/%s/es.1.json'],
-        'D1' => ['Bundesliga', 'Europe/Berlin', '/football.json/master/%s/de.1.json'],
-        'I1' => ['Serie A', 'Europe/Rome', '/football.json/master/%s/it.1.json'],
-        'F1' => ['Ligue 1', 'Europe/Paris', '/football.json/master/%s/fr.1.json'],
+        'E0' => ['Premier League', 'Europe/London', 'en.1', 4328],
+        'SP1' => ['La Liga', 'Europe/Madrid', 'es.1', 4335],
+        'D1' => ['Bundesliga', 'Europe/Berlin', 'de.1', 4331],
+        'I1' => ['Serie A', 'Europe/Rome', 'it.1', 4332],
+        'F1' => ['Ligue 1', 'Europe/Paris', 'fr.1', 4334],
     ];
     /** Bu sezonla birlikte kaç sezon indirilecek. */
     public const SEASON_COUNT = 4;
 
     /** Sezonun başladığı yıl; sezonlar temmuzda döner. */
-    public static function seasonOf(DateTimeImmutable $date): int
-    {
-        return (int) $date->format('Y') - ((int) $date->format('n') < 7 ? 1 : 0);
-    }
-
     public static function currentSeason(): int
     {
-        return self::seasonOf(new DateTimeImmutable('now', new DateTimeZone('Europe/Istanbul')));
+        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Istanbul'));
+        return (int) $now->format('Y') - ((int) $now->format('n') < 7 ? 1 : 0);
     }
 
+    /** 2026 => "2026/27" */
     public static function label(int $season): string
     {
         return $season . '/' . substr((string) ($season + 1), 2);
     }
 
-    public static function resultsKey(string $league, int $season): string
-    {
-        return "sonuc-$league-" . self::short($season);
-    }
-
-    /** 2026 => "2627" */
-    private static function short(int $season): string
-    {
-        return sprintf('%02d%02d', $season % 100, ($season + 1) % 100);
-    }
-
     /**
-     * Sıra önemlidir: önce sonuçlar, en son sezon programı.
+     * Sezon dosyaları (openfootball): bu sezon önce, sonra geçmiş sezonlar.
      *
-     * @return array<string, array{source: string, path: string, title: string, season: int, league: ?string, history: bool}>
+     * @return array<string, array{source: string, path: string, title: string, league: string, season: int}>
      */
-    public static function all(?int $current = null): array
+    public static function seasons(int $current): array
     {
-        $current ??= self::currentSeason();
         $files = [];
-        for ($season = $current - self::SEASON_COUNT + 1; $season <= $current; $season++) {
-            foreach (self::LEAGUES as $code => [$name]) {
-                $short = self::short($season);
-                $files[self::resultsKey($code, $season)] = [
-                    'source' => 'football_data_uk', 'path' => "/mmz4281/$short/$code.csv", 'league' => $code, 'season' => $season,
-                    'title' => "$name " . self::label($season) . ' sonuçları', 'history' => $season < $current,
+        for ($season = $current; $season > $current - self::SEASON_COUNT; $season--) {
+            foreach (self::LEAGUES as $code => [$name, , $file]) {
+                $files["sezon-$code-$season"] = [
+                    'source' => 'openfootball', 'path' => '/football.json/master/' . str_replace('/', '-', self::label($season)) . "/$file.json",
+                    'title' => $name . ' ' . self::label($season), 'league' => $code, 'season' => $season,
                 ];
             }
         }
-        $files['yaklasan'] = [
-            'source' => 'football_data_uk', 'path' => '/fixtures.csv', 'league' => null, 'season' => $current,
-            'title' => 'Yaklaşan maçlar ve oranlar', 'history' => false,
-        ];
-        foreach (self::LEAGUES as $code => [$name, , $path]) {
-            $files["program-$code"] = [
-                'source' => 'openfootball', 'path' => sprintf($path, $current . '-' . substr((string) ($current + 1), 2)),
-                'league' => $code, 'season' => $current, 'title' => "$name sezon programı", 'history' => false,
-            ];
-        }
         return $files;
+    }
+
+    /** Tek haftanın maçları (TheSportsDB). @return array{source: string, path: string, title: string, league: string, season: int} */
+    public static function round(string $league, int $season, int $round): array
+    {
+        [$name, , , $id] = self::LEAGUES[$league];
+        return [
+            'source' => 'thesportsdb', 'path' => "/eventsround.php?id=$id&r=$round&s=$season-" . ($season + 1),
+            'title' => $name . ' ' . self::label($season) . ", $round. hafta", 'league' => $league, 'season' => $season,
+        ];
     }
 }

@@ -39,20 +39,12 @@ done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/yok-boyle)" 404 'olmayan sayfa'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/futbol/mac?id=1")" 404 'olmayan maç'
 
-# Elle dosya yükleme ve futbol ekranları
-yukle() {
-  local jeton; jeton="$(istek "$a/veri-kaynaklari" | grep -o 'name="_token" value="[a-f0-9]*' | sed -n '1s/.*"//p')"
-  istek -o "$g/yanit" -w '%{http_code}' --form-string "_token=$jeton" --form-string islem=yukle -F "csv=@$1" "$a/veri-kaynaklari"
-}
-echo 'a,b' >"$g/bozuk.csv"
-bekle "$(yukle "$g/bozuk.csv")" 422 'bozuk dosya reddedilir'
-bekle "$(yukle "$kok/tests/ornek/sonuclar.csv")" 303 'dosya yüklenir'
-for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futbol/takim?id=1'; do
+# Futbol ekranları: ağ kullanmadan, uydurma iki maçla
+php "$kok/tests/ornek_maclar.php"
+for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futbol/takim?id=1' '/veri-kaynaklari'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
-  grep -q 'Galatasaray' "$g/yanit" || hata "maç verisi görünmüyor: $y"
 done
-grep -q 'Elle yüklendi' <(istek "$a/veri-kaynaklari") || hata 'elle yükleme listede görünmüyor'
-bekle "$(gonder /veri-kaynaklari islem=indir dosya=yok)" 422 'bilinmeyen dosya indirilmez'
+istek "$a/futbol?bolum=sonuclar" | grep -q 'Arsenal' || hata 'maç verisi görünmüyor'
 bekle "$(gonder /veri-kaynaklari islem=baska)" 400 'bilinmeyen işlem'
 bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/cikis)" 419 'CSRF jetonsuz istek reddedilir'

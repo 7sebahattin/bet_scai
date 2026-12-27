@@ -1,114 +1,134 @@
 <?php
 declare(strict_types=1);
 
-/** Futbol veri motoru: dosya okuma, eşleştirme, tekrar çalıştırma ve indirme kuralları. Ağ kullanmaz. Örnek maçlar uydurmadır. */
+/** Futbol veri motoru: okuma, eşleştirme, tekrar çalıştırma ve indirme kuralları. Ağ kullanmaz. Örnek maçlar uydurmadır. */
 require __DIR__ . '/ortak.php';
 
 use App\Core\Migrator;
 use App\Football\DataFiles;
 use App\Football\Downloader;
 use App\Football\DownloadError;
-use App\Football\ResultsImporter;
-use App\Football\ScheduleImporter;
+use App\Football\FormatError;
+use App\Football\MatchImporter;
+use App\Football\SourceReader;
 use App\Football\SyncService;
 use App\Services\FootballService;
 
 wipe($db);
 (new Migrator($db, __DIR__ . '/../database/migrations'))->migrate();
-$csv = (string) file_get_contents(__DIR__ . '/ornek/sonuclar.csv');
+$year = DataFiles::currentSeason();
+$season = $year . '-' . ($year + 1);
 $count = static fn (string $table): int => (int) $db->value("SELECT COUNT(*) FROM $table");
+$of = static fn (int $round, string $date, ?string $time, string $home, string $away, mixed $score = null): array =>
+    array_filter(['round' => "Matchday $round", 'date' => $date, 'time' => $time, 'team1' => $home, 'team2' => $away, 'score' => $score], static fn (mixed $v): bool => $v !== null);
+$ts = static fn (int $round, string $time, string $home, string $away, ?string $h, ?string $a, string $status = 'FT', string $postponed = 'no'): array =>
+    ['idLeague' => '4335', 'strSeason' => $season, 'intRound' => (string) $round, 'strTimestamp' => $time, 'strHomeTeam' => $home, 'strAwayTeam' => $away,
+        'intHomeScore' => $h, 'intAwayScore' => $a, 'strStatus' => $status, 'strPostponed' => $postponed];
+$program = static fn (array $matches): string => (string) json_encode(['name' => 'x', 'matches' => $matches]);
+$events = static fn (array $list): string => (string) json_encode(['events' => $list]);
+$import = static fn (string $source, string $json): string => (new MatchImporter($db))->import(
+    $source === 'openfootball' ? SourceReader::openfootball($json, 'SP1') : SourceReader::theSportsDb($json, 'SP1', $year), $source, 'SP1', $year);
+$match = static fn (string $home, string $away): array => (array) $db->row('SELECT m.* FROM matches m JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id WHERE h.name = ? AND a.name = ?', [$home, $away]);
 
-// Sonuç dosyası
-check(str_contains((new ResultsImporter($db))->import("\xEF\xBB\xBF" . $csv), '3 yeni, 0 güncellendi, 1 hatalı'), 'sonuçlar okunur, bozuk satır atlanır');
-check($count('matches') === 3 && $count('teams') === 3, 'başka lig alınmaz');
-$first = $db->row('SELECT m.*, h.name AS home, a.name AS away FROM matches m JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id ORDER BY m.id LIMIT 1');
-check($first['away'] === 'Göztepe' && $first['kickoff_at'] === '2026-08-15 18:30:00', 'takım adı ve yaz saati');
-check($db->value("SELECT MAX(kickoff_at) FROM matches WHERE status = 'finished'") === '2026-12-19 17:00:00', 'kış saati');
-check((int) $db->value("SELECT COUNT(*) FROM match_statistics WHERE match_id = ?", [$first['id']]) === 16, 'istatistikler');
-check((int) $db->value('SELECT COUNT(*) FROM odds_snapshots WHERE match_id = ?', [$first['id']]) === 20, 'oranlar');
-check($db->value('SELECT MIN(captured_at) FROM odds_snapshots WHERE match_id = ?', [$first['id']]) === '2026-08-14 14:00:00', 'ilk oranın yaklaşık anı maçtan önceki cumadır');
-check((int) $db->value('SELECT COUNT(*) FROM odds_snapshots o JOIN matches m ON m.id = o.match_id WHERE o.captured_at > m.kickoff_at') === 0, 'maçtan sonraya ait oran yok');
-check((int) $db->value('SELECT COUNT(*) FROM odds_snapshots WHERE match_id = ?', [(int) $first['id'] + 1]) === 18, 'eksik market kaydedilmez');
+// Sezon dosyası
+$y = $year;
+$z = $year + 1;
+$first = $program([
+    $of(1, "$y-08-15", '21:00', 'Real Madrid CF', 'Sevilla FC', ['ht' => [1, 0], 'ft' => [2, 1]]),
+    $of(1, "$y-08-16", '21:00', 'Club Atlético de Madrid', 'FC Barcelona', [0, 0]),
+    $of(2, "$y-12-20", '21:00', 'Sevilla FC', 'FC Barcelona', []),
+    $of(3, "$z-04-10", null, 'FC Barcelona', 'Real Madrid CF'),
+    ['round' => 'Matchday 3', 'date' => 'bozuk', 'team1' => 'a', 'team2' => 'b'],
+]);
+check(str_contains($import('openfootball', $first), '4 maç okundu: 4 yeni kayıt, 0 güncelleme, 2 yeni sonuç'), 'sezon dosyası okunur, bozuk satır atlanır');
+$m = $match('Atlético Madrid', 'Barcelona');
+check($m['status'] === 'finished' && (int) $m['home_score'] === 0 && (int) $m['round'] === 1, 'golsüz beraberlik biten maç sayılır');
+check($match('Real Madrid', 'Sevilla')['kickoff_at'] === "$y-08-15 19:00:00" && $match('Sevilla', 'Barcelona')['kickoff_at'] === "$y-12-20 20:00:00", 'yaz ve kış saati UTC olur');
+check($match('Sevilla', 'Barcelona')['status'] === 'scheduled' && (int) $match('Barcelona', 'Real Madrid')['date_confirmed'] === 0, 'skorsuz maç oynanmamış sayılır');
+check(str_contains($import('openfootball', $first), '0 yeni kayıt, 0 güncelleme, 0 yeni sonuç') && $count('matches') === 4, 'tekrar çalıştırma değişiklik yapmaz');
 
-$before = [$count('matches'), $count('match_statistics'), $count('odds_snapshots')];
-check(str_contains((new ResultsImporter($db))->import($csv), '0 yeni, 0 güncellendi'), 'aynı dosya değişiklik yapmaz');
-(new ResultsImporter($db))->import(str_replace('Galatasaray,Goztep,2,1,H', 'Galatasaray,Goztep,3,1,H', $csv));
-check((int) $db->value('SELECT home_score FROM matches WHERE id = ?', [$first['id']]) === 3, 'düzeltilen skor güncellenir');
-check($before === [$count('matches'), $count('match_statistics'), $count('odds_snapshots')], 'tekrar çalıştırma kopya oluşturmaz');
-check(rejects(static fn () => (new ResultsImporter($db))->import("a,b\n1,2")), 'yanlış biçim reddedilir');
+// Haftalık sonuçlar
+$message = $import('thesportsdb', $events([
+    $ts(2, "$y-12-21T20:00:00", 'Sevilla', 'Barcelona', '1', '3'),
+    $ts(1, "$y-08-15T19:00:00", 'Real Madrid', 'Sevilla', '9', '9'),
+    $ts(3, "$z-04-11T18:30:00", 'Barcelona', 'Real Madrid', null, null, 'NS'),
+    $ts(3, "$z-04-11T18:30:00", 'Bilinmeyen', 'Real Madrid', null, null, 'NS'),
+    ['idLeague' => '1'] + $ts(3, "$z-04-11T18:30:00", 'Sevilla', 'Real Madrid', '1', '1'),
+]));
+check(str_contains($message, '4 maç okundu: 0 yeni kayıt, 2 güncelleme, 1 yeni sonuç. 1 maç, takım adı'), 'haftalık sonuçlar: ' . $message);
+$m = $match('Sevilla', 'Barcelona');
+check($m['match_date'] === "$y-12-21" && (int) $m['away_score'] === 3 && $count('matches') === 4, 'tarihi değişen maç kopyalanmaz');
+check((int) $match('Real Madrid', 'Sevilla')['home_score'] === 2, 'kayıtlı sonucu başka kaynak değiştirmez');
+check((int) $match('Barcelona', 'Real Madrid')['date_confirmed'] === 1, 'kesin tarih');
+$import('openfootball', $first);
+check($match('Barcelona', 'Real Madrid')['match_date'] === "$z-04-11" && $match('Sevilla', 'Barcelona')['status'] === 'finished', 'yaklaşık program, kesin tarihi ve sonucu bozmaz');
+$import('thesportsdb', $events([$ts(3, "$z-04-11T18:30:00", 'Barcelona', 'Real Madrid', '1', '0', '2H')]));
+check($match('Barcelona', 'Real Madrid')['home_score'] === null, 'süren maçın skoru sonuç sayılmaz');
+check($db->value('SELECT external_name FROM unmatched_teams') === 'Bilinmeyen', 'tanınmayan takım bildirilir');
+foreach (['bozuk', '{}', '{"events":null}'] as $bad) {
+    try {
+        SourceReader::theSportsDb($bad, 'SP1', $year);
+        check(false, 'bozuk yanıt reddedilir');
+    } catch (FormatError) {
+    }
+}
 
-// Sezon programı (metin): skor alınmaz, kesin kaydın üzerine yazılmaz, tanınmayan takım listelenir
-$text = <<<'TXT'
-= Turkey | Süper Lig 2026/27
-
-▪ Regular Season - 1
-Sat Aug 15 2026
-  21:30   Galatasaray  9-9 (0-0)  Göztepe
-                  (Biri 53', 90';
-                   Diğeri 59')
-▪ Regular Season - 30
-Sun Apr 11
-  19:00   Göztepe   v   Galatasaray
-          Galatasaray   v   Fenerbahçe
-          Yeni Takım   v   Galatasaray
-TXT;
-check(str_contains((new ScheduleImporter($db))->import($text, 'T1', 2026), '4 maç okundu: 2 yeni, 0 güncellendi, 1 maç'), 'program okunur');
-check((int) $db->value('SELECT home_score FROM matches WHERE id = ?', [$first['id']]) === 3, 'programdaki skor kullanılmaz');
-$planned = $db->rows("SELECT kickoff_at, date_confirmed FROM matches WHERE status = 'scheduled'");
-check(count($planned) === 2 && $planned[1]['kickoff_at'] === '2027-04-11 16:00:00' && (int) $planned[1]['date_confirmed'] === 0, 'program tarihi ve saati');
-check($db->value('SELECT external_name FROM unmatched_teams') === 'Yeni Takım', 'tanınmayan takım bildirilir');
-$json = json_encode(['name' => 'x', 'matches' => [['date' => '2027-01-09', 'time' => '15:30', 'team1' => 'FC Bayern München', 'team2' => 'VfB Stuttgart', 'score' => [0, 0]]]]);
-(new ScheduleImporter($db))->import((string) $json, 'D1', 2026);
-check($db->value("SELECT kickoff_at FROM matches m JOIN teams t ON t.id = m.home_team_id WHERE t.name = 'Bayern Münih'") === '2027-01-09 14:30:00', 'JSON programı');
-
-// Program maçı kesin tarihle gelince aynı kayıt güncellenir
-$head = strtok($csv, "\n");
-$n = $count('matches');
-(new ResultsImporter($db))->import($head . "\nT1,10/04/2027,18:00,Goztep,Galatasaray" . str_repeat(',', substr_count($head, ',') - 4));
-check($count('matches') === $n && $db->value("SELECT match_date FROM matches WHERE kickoff_at = '2027-04-10 17:00:00' AND date_confirmed = 1") === '2027-04-10', 'ertelenen maç kopyalanmaz');
+// Ad listesi iki kaynakta da tekil
+foreach (require APP_ROOT . '/app/Data/football_teams.php' as $league => $names) {
+    $other = array_merge(...array_column($names, 1));
+    check(isset(DataFiles::LEAGUES[$league]) && count($other) === count(array_unique($other)) && count(array_unique(array_column($names, 0))) === count($names), "takım adları tekil: $league");
+    check(count(array_filter(array_column($names, 1))) >= ($league === 'D1' || $league === 'F1' ? 18 : 20), "bu sezonun takımları tam: $league");
+}
 
 // Hesaplar
 $football = new FootballService($db);
-$season = (int) $football->seasons('T1')[0]['id'];
-$table = $football->standings($season);
-check([$table[0]['name'], (int) $table[0]['points'], (int) $table[0]['difference']] === ['Galatasaray', 6, 4], 'puan durumu');
-$stats = $football->teamAverages((int) $table[0]['id'], $season);
-check($stats['played'] === ['all' => 2, 'home' => 1, 'away' => 1] && $stats['averages']['GOALS']['all'] === [3.0, 1.0] && $stats['averages']['SHOTS']['all'] === [11.0, 6.5], 'takım ortalamaları');
+$seasonId = (int) $football->seasons('SP1')[0]['id'];
+$table = $football->standings($seasonId);
+check([$table[0]['name'], (int) $table[0]['points'], (int) $table[0]['difference']] === ['Barcelona', 4, 2], 'puan durumu');
+$stats = $football->teamStats((int) $table[0]['id'], $seasonId);
+check([$stats['all']['played'], $stats['all']['scored'], $stats['all']['conceded'], $stats['all']['over'], $stats['home']['played'], $stats['home']['scored']] === [2, 1.5, 0.5, 0.5, 0, null], 'takım özeti');
+check($football->teamStats((int) $table[0]['id'], $seasonId, "$y-12-21")['all']['played'] === 1, 'maç öncesi özet o günü ve sonrasını içermez');
 
 // İndirme kuralları
+wipe($db);
+(new Migrator($db, __DIR__ . '/../database/migrations'))->migrate();
 $fake = new class () extends Downloader {
-    public int $calls = 0;
-    public string $body = '';
-    public ?DownloadError $error = null;
+    /** @var list<string> */
+    public array $urls = [];
+    /** @var callable(string): string */
+    public $answer;
 
     public function get(string $url): string
     {
-        $this->calls++;
-        return $this->error === null ? $this->body : throw $this->error;
+        $this->urls[] = $url;
+        return ($this->answer)($url);
     }
 };
-$cache = APP_ROOT . '/storage/cache/yaklasan.dat';
-@unlink($cache);
-$sync = new SyncService($db, $fake);
-check(count($sync->files()) === count(DataFiles::LEAGUES) * (DataFiles::SEASON_COUNT + 1) + 1, 'dosya listesi');
-$fake->error = new DownloadError('Kaynak isteği kabul etmedi (HTTP 403).', 'HTTP_403', 403, true);
-check($sync->sync('yaklasan') === ['ok' => false, 'message' => 'Kaynak isteği kabul etmedi (HTTP 403).', 'stop' => true], 'ret yanıtı güncellemeyi durdurur');
-check(!$sync->sync('yaklasan')['ok'] && $fake->calls === 1, 'hatadan hemen sonra yeniden istek gitmez');
-$fake->error = null;
-$fake->body = 'bozuk';
-$db->run('UPDATE data_files SET failed_at = NULL, imported_at = NULL');
-check(!$sync->sync('yaklasan')['ok'] && $fake->calls === 2, 'bozuk dosya işlenmez');
-file_put_contents($cache, $csv);
-$db->run('UPDATE data_files SET failed_at = NULL');
-check($sync->sync('yaklasan')['ok'] && $fake->calls === 2, 'bugün inen dosya ikinci kez indirilmez');
-check($sync->sync('yaklasan')['message'] === 'Zaten güncel.' && $fake->calls === 2, 'günde bir kez');
-check((int) $db->value('SELECT SUM(request_count) FROM api_usage_daily') === 2 && $count('api_request_logs') === 3, 'istek sayacı');
-check($sync->sync('../../etc/passwd')['message'] === 'Böyle bir dosya yok.', 'liste dışı dosya istenemez');
-unlink($cache);
-check(!isset(array_filter($sync->files(), static fn (array $f): bool => !$f['due'])['sonuc-T1-2627']), 'yüklemeden önce bekliyor');
-$sync->importUpload($csv);
-check(!$sync->files()['sonuc-T1-2627']['due'] && $sync->files()['sonuc-E0-2627']['due'], 'elle yüklenen dosya güncel sayılır');
-$labels = array_map(static fn (array $f): string => $f['path'], DataFiles::all(2027));
-check($labels['sonuc-E0-2728'] === '/mmz4281/2728/E0.csv' && $labels['program-T1'] === '/europe/master/turkey/2027-28_tr1.txt', 'yeni sezon adresleri');
+$sync = new SyncService($db, $fake, 0);
+check(count($sync->due()) === 20, 'ilk güncellemede 5 lig x 4 sezon');
+$today = local_time(utc_now(), 'Y-m-d');
+$fake->answer = static fn (string $url): string => str_contains($url, 'thesportsdb')
+    ? $events([$ts(7, "{$today}T01:00:00", 'Sevilla', 'Barcelona', '1', '3')])
+    : $program([$of(7, $today, null, 'Sevilla FC', 'FC Barcelona', str_contains($url, "$year-" . substr((string) ($year + 1), 2) . "/es") ? null : [1, 1])]);
+$steps = 0;
+while (!($result = $sync->next())['done']) {
+    check($result['ok'] && ++$steps < 30, 'adım başarılı: ' . $result['title'] . ' ' . $result['message']);
+}
+check($steps === 21 && $result['ok'] && str_ends_with($fake->urls[5], "/eventsround.php?id=4335&r=7&s=$season"), 'program iner inmez açık hafta alınır');
+check($sync->next()['done'] && count($fake->urls) === 21, 'güncelken istek gitmez');
+check((int) $db->value('SELECT SUM(request_count) FROM api_usage_daily') === 21 && $count('api_request_logs') === 21, 'istek sayacı');
+
+$db->run('DELETE FROM api_request_logs');
+$db->run("DELETE FROM data_files WHERE file_key LIKE 'sezon-%'");
+$fake->urls = [];
+$fake->answer = static fn (string $url): string => throw new DownloadError('Kaynak isteği kabul etmedi (HTTP 403).', 'HTTP_403', 403);
+$result = $sync->next();
+check(!$result['ok'] && !$result['done'] && $result['left'] === 0 && $sync->next()['done'] && count($fake->urls) === 1, 'reddeden kaynağa hemen yeniden istek gitmez');
+check(count($sync->failures()) === 1, 'hata listelenir');
+$db->run('DELETE FROM api_request_logs');
+$fake->answer = static fn (string $url): string => throw new DownloadError('Kaynağa bağlanılamadı.', 'CURL_7');
+while (!$sync->next()['done']) {
+}
+check(count($fake->urls) === 4, 'yanıt vermeyen kaynak üç denemeden sonra bırakılır');
 wipe($db);
 echo "Tüm futbol testleri geçti.\n";

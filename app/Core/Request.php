@@ -49,16 +49,4 @@ final class Request
     {
         return $this->json;
     }
-
-    /** Yüklenen dosyanın içeriği; dosya gelmediyse veya sınırı aşıyorsa null. */
-    public function upload(string $key, int $maxBytes): ?string
-    {
-        $file = $_FILES[$key] ?? null;
-        if (!is_array($file) || ($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null)
-            || !is_uploaded_file($file['tmp_name']) || filesize($file['tmp_name']) > $maxBytes) {
-            return null;
-        }
-        $content = file_get_contents($file['tmp_name']);
-        return $content === false ? null : $content;
-    }
 }

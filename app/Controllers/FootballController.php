@@ -24,7 +24,7 @@ final class FootballController
 
     public function league(Request $request): Response
     {
-        $league = isset(DataFiles::LEAGUES[$request->query('lig')]) ? $request->query('lig') : 'T1';
+        $league = isset(DataFiles::LEAGUES[$request->query('lig')]) ? $request->query('lig') : 'E0';
         $section = isset(self::SECTIONS[$request->query('bolum')]) ? $request->query('bolum') : 'program';
         $seasons = $this->football->seasons($league);
         $season = $this->pick($seasons, $request->query('sezon'));
@@ -49,7 +49,7 @@ final class FootballController
         $season = $this->pick($seasons, $request->query('sezon')) ?? throw new HttpException(404, 'Bu takımın maçı bulunamadı.');
         return $this->page('football/team', $team['name'], [
             'team' => $team, 'seasons' => $seasons, 'season' => $season,
-            'stats' => $this->football->teamAverages($id, (int) $season['id']),
+            'stats' => $this->football->teamStats($id, (int) $season['id']),
             'results' => $this->football->teamMatches($id, (int) $season['id'], true, 10),
             'upcoming' => $this->football->teamMatches($id, (int) $season['id'], false, 5),
         ]);
@@ -60,8 +60,11 @@ final class FootballController
         $match = $this->football->match((int) $request->query('id')) ?? throw new HttpException(404, 'Bu maç bulunamadı.');
         return $this->page('football/match', $match['home'] . ' - ' . $match['away'], [
             'match' => $match,
-            'statistics' => $this->football->matchStatistics((int) $match['id']),
-            'odds' => $this->football->matchOdds((int) $match['id']),
+            'teams' => array_map(fn (int $id): array => [
+                'stats' => $this->football->teamStats($id, (int) $match['season_id'], $match['match_date']),
+                'matches' => $this->football->lastMatches($id, $match['match_date'], 5),
+            ], ['home' => (int) $match['home_team_id'], 'away' => (int) $match['away_team_id']]),
+            'meetings' => $this->football->meetings((int) $match['home_team_id'], (int) $match['away_team_id'], $match['match_date']),
         ]);
     }
 

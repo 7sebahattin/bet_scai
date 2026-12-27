@@ -9,13 +9,12 @@
 </div>
 <div class="row g-4">
     <div class="col-12"><section class="panel">
-        <h2><?= icon('performans', 44) ?>Maç başına ortalamalar</h2>
-        <?php if ($stats['played']['all'] === 0): ?><p class="muted">Bu sezonda oynanmış maçı yok.</p><?php else: ?>
-        <div class="table-responsive"><table class="table averages">
-            <thead><tr><th rowspan="2" scope="col">İstatistik</th><?php foreach (['all' => 'Tüm maçlar', 'home' => 'İç saha', 'away' => 'Deplasman'] as $place => $name): ?><th colspan="2" scope="colgroup" class="num"><?= $name ?> (<?= $stats['played'][$place] ?>)</th><?php endforeach; ?></tr>
-            <tr><?php for ($i = 0; $i < 3; $i++): ?><th class="num" scope="col">Takım</th><th class="num" scope="col">Rakip</th><?php endfor; ?></tr></thead>
-            <tbody><?php foreach (require __DIR__ . '/labels.php' as $code => $name): if (!isset($stats['averages'][$code])) { continue; } ?><tr>
-                <th scope="row"><?= e($name) ?></th><?php foreach (['all', 'home', 'away'] as $place): ?><td class="num"><?= number($stats['averages'][$code][$place][0]) ?></td><td class="num"><?= number($stats['averages'][$code][$place][1]) ?></td><?php endforeach; ?>
+        <h2><?= icon('performans', 44) ?>Sezon özeti</h2>
+        <?php if ($stats['all']['played'] === 0): ?><p class="muted">Bu sezonda oynanmış maçı yok.</p><?php else: ?>
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Maç başına</th><?php foreach (['all' => 'Tüm maçlar', 'home' => 'İç saha', 'away' => 'Deplasman'] as $place => $name): ?><th class="num"><?= $name ?> (<?= $stats[$place]['played'] ?>)</th><?php endforeach; ?></tr></thead>
+            <tbody><?php foreach (require __DIR__ . '/stats_rows.php' as $key => [$name, $percent]): ?><tr>
+                <td><?= e($name) ?></td><?php foreach ($stats as $s): ?><td class="num"><?= $s[$key] === null ? '-' : ($percent ? '%' . number($s[$key] * 100, 0) : number($s[$key])) ?></td><?php endforeach; ?>
             </tr><?php endforeach; ?></tbody>
         </table></div><?php endif; ?>
     </section></div>

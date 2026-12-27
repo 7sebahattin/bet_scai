@@ -102,14 +102,13 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .result.won{color:var(--gain)}.result.lost{color:var(--loss)}
 .pager{display:flex;gap:.75rem;margin-top:1.25rem}
 .standings abbr{text-decoration:none}
-.table tbody th{color:inherit;white-space:nowrap}
 .scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:.5rem 1.5rem;align-items:center;text-align:center;padding:2rem 1.5rem 1.4rem;margin-bottom:1.5rem;border-radius:28px;border:1px solid var(--bs-border-color);background:radial-gradient(circle at 50% 0,var(--glow),transparent 60%),var(--panel)}
 .scoreboard .side{font-size:clamp(1.05rem,2.6vw,1.8rem);font-weight:750;overflow-wrap:anywhere}
 .scoreboard .side a{text-decoration:none}
 .scoreboard .final{font-size:clamp(2.2rem,7vw,4.2rem);font-weight:800;font-stretch:80%;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scoreboard p{grid-column:1/-1;margin:.6rem 0 0;color:var(--muted)}
 .versus{margin:0}
-.versus div{display:grid;grid-template-columns:3.5rem 1fr 3.5rem;text-align:center;padding:.6rem 0;border-top:1px solid var(--bs-border-color)}
+.versus div{display:grid;grid-template-columns:4rem 1fr 4rem;text-align:center;padding:.6rem 0;border-top:1px solid var(--bs-border-color)}
 .versus dt{font-weight:400;color:var(--muted)}
 .versus dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 .sync{height:auto;display:flex;align-items:center;gap:1.5rem}
@@ -118,12 +117,9 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .sync h2{margin-bottom:.35rem}
 .sync progress{display:block;width:100%;height:10px;margin-bottom:1rem;accent-color:var(--gain)}
 .sync progress[hidden]{display:none}
-details.panel{height:auto}
-details summary{font-size:1.15rem;font-weight:700;cursor:pointer}
 .files{list-style:none;margin:1rem 0 0;padding:0}
 .files li{display:flex;align-items:center;gap:1rem;padding:.7rem 0;border-top:1px solid var(--bs-border-color)}
 .files li>div{flex:1;min-width:0}
-.files strong{display:block;font-weight:600}
 .files span{font-size:.92rem}
 .files .time{white-space:nowrap}
 .link-team{display:grid;grid-template-columns:1fr 1fr auto;gap:.75rem;align-items:center;margin-top:.75rem}

@@ -41,28 +41,25 @@ Kontrol tarihi: 26.12.2026.
 
 | Kaynak | Ücretsiz kapsam | Doğrulama | Risk |
 |---|---|---|---|
-| football-data.co.uk | 6 ligin 2026/27 sonuçları, şut verisi, MS ve 2.5 Alt/Üst oranları, kapanış oranları. Ayrıca yaklaşan maç dosyası. | Dosyalar incelendi, sütunlar 6 ligde de dolu | Aşağıdaki kullanım koşulu. Yaklaşan maç oranları yalnızca salı ve cuma toplanıyor. |
-| The Odds API | Ayda 500 kredi. Kredi = pazar sayısı × bölge sayısı. Süper Lig, NBA ve EuroLeague listede. | Resmi sayfa okundu | 6 lig ve NBA her gün çekilirse kota yetmeyebilir |
+| TheSportsDB | Bu sezonun sonuçları ve saatleri | Resmi belge okundu, 720 maç doğrulandı | Dakikada 30 istek |
+| openfootball | Geçmiş sezonlar ve program | Dosyalar incelendi, lisans CC0 | Süren sezon seyrek güncelleniyor |
+| The Odds API | Ayda 500 kredi. Kredi = pazar sayısı × bölge sayısı. NBA ve EuroLeague listede. | Resmi sayfa okundu | 5 lig ve NBA her gün çekilirse kota yetmeyebilir |
 | balldontlie (NBA) | Takım, oyuncu, maç. Dakikada 5 istek. | Resmi sayfa okundu | Maç istatistikleri, sakatlık ve oranlar ücretli |
 | API-Football | Günde 100 istek | Resmi sayfa açılmadı (403), bilgi üçüncü taraf | **Ücretsiz plan güncel sezonu kapsamayabilir** |
 | API-Basketball | Bilinmiyor | Doğrulanmadı | Aynı sezon kısıtı olabilir |
-| football-data.org | 12 yarışma, dakikada 10 istek | Resmi sayfa okunmadı | Süper Lig ücretsiz listede görünmüyor |
+| football-data.org | 12 yarışma, dakikada 10 istek, beş ligimiz ücretsiz | Resmi sayfa okundu | Kayıt ve anahtar gerekir; yedek seçenek |
 | stats.nba.com | Ayrıntılı istatistik | Doğrulanmadı | Resmi açık API değil, NBA.com şartlarına tabi, hosting IP'lerini engellediği bildiriliyor. Plana alınmadı. |
 
-**football-data.co.uk kullanım koşulu.** Site verinin ücretsiz olduğunu, ancak yalnızca özel kişiler için sunulduğunu yazıyor: "intended for private individuals only, NOT commerical or data training products using automated bots/scrapers/AI". Kişisel ve ticari olmayan kullanım buna uyuyor görünüyor. Otomatik indirme ve model eğitimi kısmı ise yoruma açık. Karar:
+**football-data.co.uk kullanılmıyor.** Site Türkiye'den erişime kapalı. Ayrıntı: [Futbol verileri](FUTBOL_VERILERI.md).
 
-- Dosyalar yalnızca düğmeyle, dosya başına günde en fazla bir kez alınır. CSV dosyasını elle yükleme seçeneği de olur.
-- Veri yayımlanmaz, depoya eklenmez.
-- Faz 2'den önce site sahibine kısa bir e-posta ile bu kullanımın uygun olup olmadığının sorulması önerilir.
 
 Sonuçlar:
 
-- **Futbol için ilk aday football-data.co.uk.** API-Football güncel sezonu veriyorsa günlük fikstür ve kadro için eklenir.
-- **Yaklaşan maç dosyasında 26.12.2026'da altı ligden yalnızca Premier League vardı.** Diğerlerinin maç haftalarında yer alıp almadığı Faz 2'de izlenecek.
+- **Futbolda TheSportsDB ve openfootball kullanılıyor.** Ayrıntı: [Futbol verileri](FUTBOL_VERILERI.md).
 - **Basketbolda ilk sürüm** skor, Elo ve dinlenme süresiyle çalışabilir. Pace ve rating, ücretsiz ve izinli bir istatistik kaynağı doğrulanırsa eklenir.
 - **Manuel oran girişi temel özelliktir.** EV ancak gerçekten oynayabileceğiniz oranla hesaplanırsa anlamlıdır.
 
-Resmi belgeler: [API-Football](https://www.api-football.com/documentation-v3), [football-data.co.uk](https://www.football-data.co.uk/data.php), [The Odds API](https://the-odds-api.com/), [balldontlie](https://docs.balldontlie.io/), [football-data.org](https://docs.football-data.org/general/v4/policies.html), [nba_api](https://pypi.org/project/nba_api)
+Resmi belgeler: [API-Football](https://www.api-football.com/documentation-v3), [The Odds API](https://the-odds-api.com/), [balldontlie](https://docs.balldontlie.io/), [football-data.org](https://docs.football-data.org/general/v4/policies.html), [nba_api](https://pypi.org/project/nba_api)
 
 ## Fazlar
 

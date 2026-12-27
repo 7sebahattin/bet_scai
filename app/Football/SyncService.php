@@ -9,151 +9,158 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
 
-/** Dosyaları düğmeyle, her birini günde en çok bir kez indirir ve işler. */
+/** Düğmeye basılınca sıradaki dosyayı indirir ve işler. Arka planda kendiliğinden çalışmaz. */
 final class SyncService
 {
     private const RETRY_MINUTES = 10;
+    /** Oynanan haftalar en çok bu sıklıkta yenilenir. */
+    private const ROUND_HOURS = 3;
+    /** Bugünden kaç gün sonrasına kadarki haftaların kesin saati alınır. */
+    private const DAYS_AHEAD = 10;
+    /** Uzak haftalar da ara sıra yenilenir; maçlar öne alınabiliyor. */
+    private const FAR_ROUND_DAYS = 14;
 
-    public function __construct(private readonly Database $db, private readonly Downloader $downloader = new Downloader())
+    /** @param int $pauseSeconds TheSportsDB dakikada 30 isteğe izin verir; istekler arasında beklenir. */
+    public function __construct(private readonly Database $db, private readonly Downloader $downloader = new Downloader(), private readonly int $pauseSeconds = 2)
     {
     }
 
-    /** @return array<string, array<string, mixed>> Dosyalar; "due": güncellenmesi gerekiyor */
-    public function files(): array
+    /** @return array<string, array<string, mixed>> İndirilmesi gereken dosyalar, öncelik sırasıyla */
+    public function due(): array
     {
+        $current = DataFiles::currentSeason();
         $records = array_column($this->db->rows('SELECT * FROM data_files'), null, 'file_key');
-        $baseUrls = array_column($this->db->rows('SELECT code, base_url FROM data_sources'), 'base_url', 'code');
-        $files = [];
-        foreach (DataFiles::all() as $key => $file) {
-            $record = $records[$key] ?? null;
-            $files[$key] = $file + [
-                'imported_at' => $record['imported_at'] ?? null,
-                'message' => $record['message'] ?? '',
-                'failed' => ($record['failed_at'] ?? null) !== null,
-                'url' => $baseUrls[$file['source']] . $file['path'],
-                'due' => $this->isDue($file, $record),
-            ];
+        $due = [];
+        foreach (DataFiles::seasons($current) as $key => $file) {
+            $imported = $records[$key]['imported_at'] ?? null;
+            // Biten sezon bir kez (bittikten sonra), süren sezon günde bir kez alınır.
+            if ($imported === null || ($file['season'] === $current ? !$this->isToday($imported) : $imported < ($file['season'] + 1) . '-07-01')) {
+                $due[$file['season'] === $current ? 0 : 2][$key] = $file;
+            }
         }
-        return $files;
+        foreach ($this->openRounds() as $round) {
+            $season = (int) substr($round['label'], 0, 4);
+            $key = "hafta-{$round['code']}-$season-{$round['round']}";
+            $imported = $records[$key]['imported_at'] ?? null;
+            [$order, $wait] = match (true) {
+                $season !== $current => [3, 30 * 86400],
+                (bool) $round['is_near'] => [1, self::ROUND_HOURS * 3600],
+                default => [4, self::FAR_ROUND_DAYS * 86400],
+            };
+            if ($imported === null || strtotime($imported . ' UTC') < time() - $wait) {
+                $due[$order][$key] = DataFiles::round($round['code'], $season, (int) $round['round']);
+            }
+        }
+        ksort($due);
+        $due = array_merge(...array_values($due) ?: [[]]);
+
+        // Az önce hata veren dosyalar ve yanıt vermeyen kaynaklar bir süre denenmez.
+        $blocked = $this->blockedSources();
+        $since = gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60);
+        return array_filter($due, static fn (array $file, string $key): bool => !isset($blocked[$file['source']]) && ($records[$key]['failed_at'] ?? '') < $since, ARRAY_FILTER_USE_BOTH);
     }
 
-    /** @return array{ok: bool, message: string, stop: bool} */
-    public function sync(string $key): array
+    /** @return array{done: bool, ok: bool, title: string, message: string, left: int} */
+    public function next(): array
     {
-        $file = DataFiles::all()[$key] ?? null;
-        if ($file === null) {
-            return ['ok' => false, 'message' => 'Böyle bir dosya yok.', 'stop' => true];
-        }
         if ((int) $this->db->value("SELECT GET_LOCK('bet_scai_sync', 5)") !== 1) {
-            return ['ok' => false, 'message' => 'Başka bir güncelleme sürüyor. Bitince tekrar deneyin.', 'stop' => true];
+            return ['done' => true, 'ok' => false, 'title' => '', 'message' => 'Başka bir güncelleme sürüyor. Bitince tekrar deneyin.', 'left' => 0];
         }
         try {
-            return $this->syncLocked($key, $file);
+            $due = $this->due();
+            if ($due === []) {
+                return ['done' => true, 'ok' => true, 'title' => '', 'message' => '', 'left' => 0];
+            }
+            $key = (string) array_key_first($due);
+            [$ok, $message] = $this->process($key, $due[$key]);
+            return ['done' => false, 'ok' => $ok, 'title' => $due[$key]['title'], 'message' => $message, 'left' => count($this->due())];
         } finally {
             $this->db->value("SELECT RELEASE_LOCK('bet_scai_sync')");
         }
     }
 
-    /** Elle yüklenen football-data.co.uk dosyası; lig ve sezon içerikten anlaşılır. */
-    public function importUpload(string $content): string
+    /** @return list<array<string, mixed>> Son denemesi başarısız olan dosyalar */
+    public function failures(): array
     {
-        $importer = new ResultsImporter($this->db);
-        $message = $importer->import($content);
-        // Listede de güncel görünsün; aynı dosya bugün yeniden indirilmesin.
-        foreach (array_intersect($importer->fileKeys(), array_keys(DataFiles::all())) as $key) {
-            $this->db->run("INSERT INTO data_files (file_key, data_source_id, imported_at, message) SELECT ?, id, ?, ? FROM data_sources WHERE code = 'football_data_uk'
-                ON DUPLICATE KEY UPDATE imported_at = VALUES(imported_at), message = VALUES(message), failed_at = NULL", [$key, utc_now(), 'Elle yüklendi. ' . $message]);
-        }
-        return $message;
+        return $this->db->rows('SELECT message, failed_at FROM data_files WHERE failed_at > ? ORDER BY failed_at DESC LIMIT 20', [gmdate('Y-m-d H:i:s', time() - 2 * 86400)]);
     }
 
-    /** @param array<string, mixed> $file @return array{ok: bool, message: string, stop: bool} */
-    private function syncLocked(string $key, array $file): array
+    /** @return list<array<string, mixed>> Bitmemiş maçı olan haftalar */
+    private function openRounds(): array
     {
-        $record = $this->db->row('SELECT * FROM data_files WHERE file_key = ?', [$key]);
-        if (!$this->isDue($file, $record)) {
-            return ['ok' => true, 'message' => 'Zaten güncel.', 'stop' => false];
+        $limit = (new DateTimeImmutable('now', new DateTimeZone('Europe/Istanbul')))->modify('+' . self::DAYS_AHEAD . ' days')->format('Y-m-d');
+        return $this->db->rows("SELECT l.code, s.label, m.round, MIN(m.match_date) <= ? AS is_near FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
+            WHERE p.code = 'football' AND l.is_active = 1 AND m.status <> 'finished' AND m.round IS NOT NULL
+            GROUP BY l.id, l.code, s.label, m.round ORDER BY s.label DESC, l.id, m.round", [$limit]);
+    }
+
+    /** @return array<string, true> */
+    private function blockedSources(): array
+    {
+        $blocked = [];
+        foreach ($this->db->rows('SELECT id, code FROM data_sources WHERE is_active = 1') as $source) {
+            $last = $this->db->rows('SELECT http_status FROM api_request_logs WHERE data_source_id = ? AND requested_at > ? ORDER BY id DESC LIMIT 3',
+                [$source['id'], gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
+            $refused = in_array((int) ($last[0]['http_status'] ?? 0), [401, 403, 429], true);
+            $silent = count($last) === 3 && array_filter(array_column($last, 'http_status')) === [];
+            if ($refused || $silent) {
+                $blocked[$source['code']] = true;
+            }
         }
-        if (($record['failed_at'] ?? null) !== null && strtotime($record['failed_at'] . ' UTC') > time() - self::RETRY_MINUTES * 60) {
-            return ['ok' => false, 'message' => 'Az önce denendi: ' . $record['message'] . ' ' . self::RETRY_MINUTES . ' dakika sonra tekrar deneyin.', 'stop' => false];
-        }
+        return $blocked;
+    }
+
+    /** @param array<string, mixed> $file @return array{bool, string} */
+    private function process(string $key, array $file): array
+    {
         $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [$file['source']]);
-        $sourceId = (int) $source['id'];
-        $this->db->run('INSERT IGNORE INTO data_files (file_key, data_source_id) VALUES (?, ?)', [$key, $sourceId]);
+        $this->db->run('INSERT IGNORE INTO data_files (file_key, data_source_id) VALUES (?, ?)', [$key, $source['id']]);
         try {
-            $content = $this->content($key, $file, $sourceId, (string) $source['base_url'], $record);
-            $message = $file['source'] === 'openfootball'
-                ? (new ScheduleImporter($this->db))->import($content, $file['league'], $file['season'])
-                : (new ResultsImporter($this->db))->import($content);
-            $this->db->run('UPDATE data_files SET imported_at = ?, failed_at = NULL, message = ? WHERE file_key = ?', [utc_now(), $message, $key]);
-            return ['ok' => true, 'message' => $message, 'stop' => false];
+            $content = $this->download((int) $source['id'], $file['source'], $source['base_url'] . $file['path'], $file['path']);
+            $matches = $file['source'] === 'openfootball'
+                ? SourceReader::openfootball($content, $file['league'])
+                : SourceReader::theSportsDb($content, $file['league'], $file['season']);
+            $message = (new MatchImporter($this->db))->import($matches, $file['source'], $file['league'], $file['season']);
+            $this->db->run('UPDATE data_files SET downloaded_at = ?, imported_at = ?, failed_at = NULL, message = ? WHERE file_key = ?', [utc_now(), utc_now(), $message, $key]);
+            return [true, $message];
         } catch (Throwable $e) {
             $known = $e instanceof DownloadError || $e instanceof FormatError;
             if (!$known) {
                 Logger::exception($e);
             }
-            $message = $known ? $e->getMessage() : 'Dosya işlenemedi. Ayrıntı sunucudaki günlüğe yazıldı.';
-            $this->db->run('UPDATE data_files SET failed_at = ?, message = ? WHERE file_key = ?', [utc_now(), $message, $key]);
-            return ['ok' => false, 'message' => $message, 'stop' => $e instanceof DownloadError && $e->stop];
+            $message = $known ? $e->getMessage() : 'Veri işlenemedi. Ayrıntı sunucudaki günlüğe yazıldı.';
+            $this->db->run('UPDATE data_files SET failed_at = ?, message = ? WHERE file_key = ?', [utc_now(), mb_substr($file['title'] . ': ' . $message, 0, 255), $key]);
+            return [false, $message];
         }
     }
 
-    /** Bugün indirilmiş ama işlenememiş dosya için kaynağa ikinci istek gitmez. */
-    private function content(string $key, array $file, int $sourceId, string $baseUrl, ?array $record): string
+    private function download(int $sourceId, string $source, string $url, string $endpoint): string
     {
-        $path = APP_ROOT . '/storage/cache/' . $key . '.dat';
-        if ($this->isToday($record['downloaded_at'] ?? null) && is_file($path)) {
-            $this->log($sourceId, $file['path'], 200, 0, null, true);
-            return (string) file_get_contents($path);
+        if ($source === 'thesportsdb') {
+            $last = $this->db->value('SELECT MAX(requested_at) FROM api_request_logs WHERE data_source_id = ?', [$sourceId]);
+            if ($last !== null && strtotime($last . ' UTC') + $this->pauseSeconds >= time()) {
+                sleep($this->pauseSeconds);
+            }
         }
         $start = hrtime(true);
+        $status = 200;
+        $error = null;
         try {
-            $content = $this->downloader->get($baseUrl . $file['path']);
+            return $this->downloader->get($url);
         } catch (DownloadError $e) {
-            $this->log($sourceId, $file['path'], $e->httpStatus, $this->elapsed($start), $e->logCode, false);
+            $status = $e->httpStatus;
+            $error = $e->logCode;
             throw $e;
-        }
-        $this->log($sourceId, $file['path'], 200, $this->elapsed($start), null, false);
-        if (!is_dir(dirname($path))) {
-            @mkdir(dirname($path), 0700, true);
-        }
-        if (@file_put_contents($path, $content, LOCK_EX) !== false) {
-            $this->db->run('UPDATE data_files SET downloaded_at = ? WHERE file_key = ?', [utc_now(), $key]);
-        }
-        return $content;
-    }
-
-    private function log(int $sourceId, string $endpoint, int $status, int $duration, ?string $error, bool $cacheHit): void
-    {
-        $this->db->run('INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, duration_ms, cache_hit, error_code, requested_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$sourceId, $endpoint, hash('sha256', $endpoint), $status === 0 ? null : $status, $duration, (int) $cacheHit, $error, utc_now()]);
-        if (!$cacheHit) {
+        } finally {
+            $this->db->run('INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, duration_ms, error_code, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [$sourceId, $endpoint, hash('sha256', $endpoint), $status === 0 ? null : $status, intdiv(hrtime(true) - $start, 1_000_000), $error, utc_now()]);
             $this->db->run('INSERT INTO api_usage_daily (data_source_id, usage_date, request_count) VALUES (?, ?, 1)
                 ON DUPLICATE KEY UPDATE request_count = request_count + 1', [$sourceId, gmdate('Y-m-d')]);
         }
     }
 
-    /** @param array<string, mixed> $file @param array<string, mixed>|null $record */
-    private function isDue(array $file, ?array $record): bool
+    private function isToday(string $utc): bool
     {
-        $imported = $record['imported_at'] ?? null;
-        if ($imported === null || ($record['failed_at'] ?? null) !== null) {
-            return true;
-        }
-        if ($file['history']) {
-            // Biten sezon, bittikten sonra (temmuz) bir kez alınır.
-            return $imported < ($file['season'] + 1) . '-07-01';
-        }
-        return !$this->isToday($imported);
-    }
-
-    private function isToday(?string $utc): bool
-    {
-        return $utc !== null && local_time($utc, 'Y-m-d') === (new DateTimeImmutable('now', new DateTimeZone('Europe/Istanbul')))->format('Y-m-d');
-    }
-
-    private function elapsed(int $start): int
-    {
-        return intdiv(hrtime(true) - $start, 1_000_000);
+        return local_time($utc, 'Y-m-d') === local_time(utc_now(), 'Y-m-d');
     }
 }

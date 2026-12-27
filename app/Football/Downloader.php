@@ -42,8 +42,11 @@ class Downloader
         if ($status === 404) {
             throw new DownloadError('Dosya kaynakta henüz yok.', 'HTTP_404', 404);
         }
+        if ($status === 429) {
+            throw new DownloadError('Kaynağın dakikalık istek sınırı doldu. 10 dakika sonra tekrar deneyin.', 'HTTP_429', 429);
+        }
         if ($status !== 200) {
-            throw new DownloadError("Kaynak isteği kabul etmedi (HTTP $status).", 'HTTP_' . $status, $status, in_array($status, [401, 403, 429], true));
+            throw new DownloadError("Kaynak isteği kabul etmedi (HTTP $status).", 'HTTP_' . $status, $status);
         }
         return $body;
     }

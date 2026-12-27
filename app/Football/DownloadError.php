@@ -7,8 +7,7 @@ use RuntimeException;
 
 final class DownloadError extends RuntimeException
 {
-    /** @param bool $stop Kaynak bizi geri çevirdiyse diğer dosyalar da denenmez. */
-    public function __construct(string $message, public readonly string $logCode, public readonly int $httpStatus = 0, public readonly bool $stop = false)
+    public function __construct(string $message, public readonly string $logCode, public readonly int $httpStatus = 0)
     {
         parent::__construct($message);
     }

@@ -40,7 +40,7 @@ final class DashboardService
                     (SELECT MAX(l.requested_at) FROM api_request_logs l WHERE l.data_source_id = d.id AND l.error_code IS NULL) AS last_success,
                     (SELECT COALESCE(SUM(u.request_count), 0) FROM api_usage_daily u WHERE u.data_source_id = d.id AND u.usage_date = ?) AS used_today,
                     (SELECT COALESCE(SUM(u.credits_used), 0) FROM api_usage_daily u WHERE u.data_source_id = d.id AND u.usage_date >= ?) AS used_month
-                FROM data_sources d WHERE d.code <> \'manual\' ORDER BY d.id', [gmdate('Y-m-d'), gmdate('Y-m-01')]),
+                FROM data_sources d WHERE d.code NOT IN (\'manual\', \'football_data_uk\') ORDER BY d.id', [gmdate('Y-m-d'), gmdate('Y-m-01')]),
         ];
     }
 }

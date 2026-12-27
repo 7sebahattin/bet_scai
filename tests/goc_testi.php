@@ -8,7 +8,7 @@ use App\Core\Migrator;
 
 wipe($db);
 $real = new Migrator($db, __DIR__ . '/../database/migrations');
-check(count($real->pending()) === 6 && count($real->migrate()) === 6, 'tüm göçler uygulanır');
+check(count($real->pending()) === 7 && count($real->migrate()) === 7, 'tüm göçler uygulanır');
 check($real->pending() === [] && $real->migrate() === [], 'ikinci çalıştırma değişiklik yapmaz');
 foreach (['users', 'leagues', 'teams', 'players', 'matches', 'match_statistics', 'team_form_snapshots', 'odds_snapshots', 'data_sources',
     'api_request_logs', 'api_usage_daily', 'predictions', 'prediction_features', 'prediction_results', 'bets', 'bankroll', 'bankroll_transactions',
@@ -16,7 +16,7 @@ foreach (['users', 'leagues', 'teams', 'players', 'matches', 'match_statistics',
     check($db->tableExists($table), "tablo var: $table");
 }
 check((int) $db->value("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_COLLATION <> 'utf8mb4_unicode_ci'") === 0, 'karakter seti');
-check((int) $db->value('SELECT COUNT(*) FROM leagues WHERE is_active = 1') === 7, 'aktif ligler');
+check((int) $db->value('SELECT COUNT(*) FROM leagues WHERE is_active = 1') === 6, 'aktif ligler');
 check((int) $db->value('SELECT COUNT(*) FROM market_selections') === 9, 'market seçimleri');
 
 // Aynı maç iki kez kaydedilemez, takım kendisiyle oynayamaz.

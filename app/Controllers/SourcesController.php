@@ -8,92 +8,69 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
-use App\Football\FormatError;
+use App\Football\DataFiles;
 use App\Football\SyncService;
 use App\Football\TeamDirectory;
 use App\Security\Session;
+use App\Services\FootballService;
 
 final class SourcesController
 {
-    private const MAX_UPLOAD = 3_000_000;
-
     public function handle(Request $request): Response
     {
-        $db = App::db();
-        $sync = new SyncService($db);
         if ($request->method === 'GET') {
-            return $this->page($sync, null);
+            return $this->page(null);
         }
-        $error = null;
         switch ($request->input('islem')) {
-            case 'indir':
-                $result = $sync->sync($request->input('dosya'));
-                if ($request->wantsJson()) {
-                    return Response::json($result);
-                }
-                if (!$result['ok']) {
-                    return $this->page($sync, $result['message']);
-                }
-                Session::flash($result['message']);
-                break;
-            case 'yukle':
-                $content = $request->upload('csv', self::MAX_UPLOAD);
-                $ok = false;
-                if ($content === null) {
-                    $message = 'Dosya alınamadı. En fazla 3 MB boyutunda bir CSV seçin.';
-                } else {
-                    try {
-                        $message = $sync->importUpload($content);
-                        $ok = true;
-                    } catch (FormatError $e) {
-                        $message = $e->getMessage();
-                    }
-                }
-                if ($request->wantsJson()) {
-                    return Response::json(['ok' => $ok, 'message' => $message]);
-                }
-                if (!$ok) {
-                    return $this->page($sync, $message);
-                }
-                Session::flash($message);
-                break;
+            case 'siradaki':
+                return Response::json((new SyncService(App::db()))->next());
             case 'eslestir':
                 $error = $this->linkTeam($request);
                 if ($error !== null) {
-                    return $this->page($sync, $error);
+                    return $this->page($error);
                 }
-                Session::flash('Takım eşleştirildi. Maçları, sezon programı bir sonraki güncellemede tamamlar.');
-                break;
+                Session::flash('Takım eşleştirildi. Maçları sonraki güncellemede tamamlanır.');
+                return Response::redirect('/veri-kaynaklari');
             default:
                 throw new HttpException(400, 'Geçersiz istek.');
         }
-        return Response::redirect('/veri-kaynaklari');
     }
 
     private function linkTeam(Request $request): ?string
     {
         $db = App::db();
-        $row = $db->row('SELECT u.id, u.data_source_id, u.external_name, l.code, l.sport_id, l.country FROM unmatched_teams u JOIN leagues l ON l.id = u.league_id WHERE u.id = ?', [(int) $request->input('ad')]);
+        $row = $db->row('SELECT u.id, d.code AS source, u.external_name, l.code, l.sport_id, l.country FROM unmatched_teams u JOIN leagues l ON l.id = u.league_id
+            JOIN data_sources d ON d.id = u.data_source_id WHERE u.id = ?', [(int) $request->input('ad')]);
         $team = $row === null ? null : $db->row('SELECT id FROM teams WHERE id = ? AND sport_id = ? AND country = ?', [(int) $request->input('takim'), $row['sport_id'], $row['country']]);
         if ($row === null || $team === null) {
             return 'Listeden bir takım seçin.';
         }
         $db->transaction(static function () use ($db, $row, $team): void {
-            (new TeamDirectory($db))->link((int) $row['data_source_id'], $row['code'] . ':' . $row['external_name'], (int) $team['id']);
+            (new TeamDirectory($db))->link($row['source'], $row['code'], $row['external_name'], (int) $team['id']);
             $db->run('DELETE FROM unmatched_teams WHERE id = ?', [$row['id']]);
+            // Atlanan maçların haftaları beklemeden yeniden alınsın.
+            $db->run("DELETE FROM data_files WHERE file_key LIKE ?", ['hafta-' . $row['code'] . '-%']);
         });
         return null;
     }
 
-    private function page(SyncService $sync, ?string $error): Response
+    private function page(?string $error): Response
     {
         $db = App::db();
-        $unmatched = $db->rows('SELECT u.id, u.external_name, l.name AS league, l.country FROM unmatched_teams u JOIN leagues l ON l.id = u.league_id ORDER BY l.id, u.external_name');
+        $sync = new SyncService($db);
+        $label = DataFiles::label(DataFiles::currentSeason());
+        $unmatched = $db->rows('SELECT u.id, u.external_name, l.name AS league, l.country FROM unmatched_teams u JOIN leagues l ON l.id = u.league_id WHERE l.is_active = 1 ORDER BY l.id, u.external_name');
         return Response::html(View::render('sources/index', [
             'title' => 'Veri Kaynakları',
             'active' => '/veri-kaynaklari',
             'error' => $error,
-            'files' => $sync->files(),
+            'due' => count($sync->due()),
+            'failures' => $sync->failures(),
+            'season' => $label,
+            'leagues' => (new FootballService($db))->leagueStatus($label),
+            'pastResults' => (int) $db->value("SELECT COUNT(*) FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
+                WHERE p.code = 'football' AND l.is_active = 1 AND m.status = 'finished' AND s.label <> ?", [$label]),
+            'lastUpdate' => $db->value('SELECT MAX(imported_at) FROM data_files'),
             'unmatched' => $unmatched,
             'teams' => $unmatched === [] ? [] : $db->rows("SELECT t.id, t.name, t.country FROM teams t JOIN sports s ON s.id = t.sport_id WHERE s.code = 'football' ORDER BY t.name"),
         ]), $error === null ? 200 : 422);

@@ -1,53 +1,56 @@
-<?php
-$due = array_filter($files, static fn (array $f): bool => $f['due']);
-$groups = ['Bu sezon' => array_filter($files, static fn (array $f): bool => !$f['history']), 'Geçmiş sezonlar' => array_filter($files, static fn (array $f): bool => $f['history'])];
-?>
 <h1 class="page-title">Veri Kaynakları</h1>
 <?php if ($error !== null): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>
-<section class="panel sync mb-4" data-sync>
+<section class="panel sync mb-4">
     <?= icon('kaynaklar', 96) ?>
     <div>
         <h2>Futbol verileri</h2>
-        <p class="muted" data-sync-text aria-live="polite"><?= $due === [] ? 'Bugün için her şey güncel. Her dosya günde en çok bir kez indirilir.' : count($due) . ' dosya güncellenmeyi bekliyor. İşlem bitene kadar bu sayfayı açık tutun.' ?></p>
-        <progress max="<?= max(1, count($due)) ?>" value="0" hidden data-sync-bar aria-label="Güncelleme ilerlemesi"></progress>
-        <?php if ($due !== []): ?><button type="button" class="btn btn-main" data-sync-start>Verileri güncelle</button><noscript><p>Toplu güncelleme için JavaScript gerekir. Aşağıdaki dosyaları tek tek güncelleyebilirsiniz.</p></noscript><?php endif; ?>
+        <p class="muted" data-sync-text aria-live="polite"><?php
+            if ($due === 0) {
+                echo $failures === [] ? 'Her şey güncel.' : 'Şu an denenecek bir şey yok. Alınamayanlar 10 dakika sonra yeniden denenebilir.';
+            } elseif ($lastUpdate === null) {
+                echo 'İlk güncelleme beş ligin dört sezonunu indirir ve birkaç dakika sürer. Bitene kadar bu sayfayı açık tutun.';
+            } else {
+                echo 'Yeni sonuçlar için ' . $due . ' istek gerekiyor.';
+            }
+        ?></p>
+        <progress max="1" value="0" hidden data-sync-bar aria-label="Güncelleme ilerlemesi"></progress>
+        <?php if ($due > 0): ?><form method="post" action="/veri-kaynaklari" data-sync><?= csrf_field() ?><input type="hidden" name="islem" value="siradaki"><button class="btn btn-main">Verileri güncelle</button></form><noscript><p class="mt-2">Güncelleme için tarayıcıda JavaScript açık olmalı.</p></noscript><?php endif; ?>
+        <?php if ($lastUpdate !== null): ?><p class="muted small mt-3 mb-0">Son güncelleme: <?= e(local_time($lastUpdate)) ?></p><?php endif; ?>
+        <ul class="files" data-sync-errors hidden></ul>
     </div>
 </section>
+<?php if ($failures !== []): ?>
+<section class="panel mb-4">
+    <h2>Alınamayanlar</h2>
+    <ul class="files"><?php foreach ($failures as $f): ?><li><div><?= e($f['message']) ?></div><span class="muted time"><?= e(local_time($f['failed_at'])) ?></span></li><?php endforeach; ?></ul>
+</section>
+<?php endif; ?>
 <?php if ($unmatched !== []): ?>
 <section class="panel mb-4">
     <h2>Eşleşmeyen takımlar</h2>
-    <p class="muted">Bu adları sezon programı farklı yazıyor. Doğru takımı seçince maçları listeye eklenir. Takım listede yoksa ligdeki ilk maçını oynadıktan sonra çıkar.</p>
+    <p class="muted">Kaynaklar bu takımların adını farklı yazıyor. Doğru takımı seçince maçları güncellenir.</p>
     <?php foreach ($unmatched as $u): ?><form method="post" action="/veri-kaynaklari" class="link-team"><?= csrf_field() ?><input type="hidden" name="islem" value="eslestir"><input type="hidden" name="ad" value="<?= (int) $u['id'] ?>">
         <label for="t<?= (int) $u['id'] ?>"><?= e($u['external_name']) ?> (<?= e($u['league']) ?>)</label>
         <select class="form-select" id="t<?= (int) $u['id'] ?>" name="takim" required><option value="">Takım seçin</option><?php foreach ($teams as $t): if ($t['country'] === $u['country']): ?><option value="<?= (int) $t['id'] ?>"><?= e($t['name']) ?></option><?php endif; endforeach; ?></select>
         <button class="btn btn-quiet">Eşleştir</button></form><?php endforeach; ?>
 </section>
 <?php endif; ?>
-<?php foreach ($groups as $group => $list): ?>
-<details class="panel mb-4"<?= $group === 'Bu sezon' ? ' open' : '' ?>>
-    <summary><?= e($group) ?></summary>
-    <ul class="files"><?php foreach ($list as $key => $f): ?><li data-file="<?= e($key) ?>" data-source="<?= e($f['source']) ?>"<?= $f['due'] ? ' data-due' : '' ?>>
-        <div><strong><?= e($f['title']) ?></strong><span class="<?= $f['failed'] ? 'loss' : 'muted' ?>" data-file-text><?= $f['imported_at'] === null && !$f['failed'] ? 'Henüz indirilmedi' : e($f['message']) ?></span></div>
-        <span class="muted time"><?= $f['imported_at'] === null ? '' : e(local_time($f['imported_at'])) ?></span>
-        <?php if ($f['due'] && $f['source'] === 'football_data_uk'): ?><a href="<?= e($f['url']) ?>" rel="noreferrer" target="_blank" aria-label="<?= e($f['title']) ?>: CSV dosyasını indir">CSV</a><?php endif; ?>
-        <?php if ($f['due']): ?><form method="post" action="/veri-kaynaklari"><?= csrf_field() ?><input type="hidden" name="islem" value="indir"><input type="hidden" name="dosya" value="<?= e($key) ?>"><button class="btn btn-quiet" aria-label="<?= e($f['title']) ?>: güncelle">Güncelle</button></form><?php endif; ?>
-    </li><?php endforeach; ?></ul>
-</details>
-<?php endforeach; ?>
 <div class="row g-4">
-    <div class="col-xl-6"><section class="panel">
-        <h2>Dosyaları elle yükle</h2>
-        <p class="muted">Otomatik indirme çalışmazsa listedeki CSV bağlantılarıyla dosyaları bilgisayarınıza indirin, sonra hepsini birden burada seçin. Dosya adı önemli değil, lig ve sezon içeriğinden anlaşılır.</p>
-        <form method="post" action="/veri-kaynaklari" enctype="multipart/form-data" data-upload><?= csrf_field() ?><input type="hidden" name="islem" value="yukle">
-            <label class="form-label" for="csv">CSV dosyaları</label><input class="form-control" id="csv" name="csv" type="file" accept=".csv,text/csv" required><button class="btn btn-main">Dosyaları yükle</button></form>
-        <ul class="files" data-upload-list aria-live="polite" hidden></ul>
+    <div class="col-xl-7"><section class="panel">
+        <h2><?= icon('futbol', 44) ?><?= e($season) ?> sezonu</h2>
+        <?php if ($leagues === []): ?><p class="muted">Henüz veri indirilmedi.</p><?php else: ?>
+        <div class="table-responsive"><table class="table">
+            <thead><tr><th>Lig</th><th class="num">Oynanan</th><th class="num">Sonuç bekleyen</th><th class="num">Son sonuç</th></tr></thead>
+            <tbody><?php foreach ($leagues as $l): ?><tr><td><a href="/futbol?lig=<?= e($l['code']) ?>"><?= e($l['name']) ?></a></td><td class="num"><?= (int) $l['finished'] ?> / <?= (int) $l['total'] ?></td><td class="num"><?= (int) $l['waiting'] ?></td><td class="num"><?= $l['last_result'] === null ? '-' : e(date('d.m.Y', (int) strtotime($l['last_result']))) ?></td></tr><?php endforeach; ?></tbody>
+        </table></div>
+        <p class="muted mt-3 mb-0">Geçmiş üç sezondan <?= number($pastResults, 0) ?> maç sonucu kayıtlı.</p><?php endif; ?>
     </section></div>
-    <div class="col-xl-6"><section class="panel">
+    <div class="col-xl-5"><section class="panel">
         <h2>Veriler nereden geliyor?</h2>
-        <dl class="pairs source-list">
-            <div><dt>Sonuç, istatistik, oran</dt><dd><a href="https://football-data.co.uk/" rel="noreferrer">football-data.co.uk</a></dd></div>
-            <div><dt>Sezon programı</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a> (CC0)</dd></div>
+        <dl class="pairs">
+            <div><dt>Bu sezonun sonuçları ve saatleri</dt><dd><a href="https://www.thesportsdb.com/" rel="noreferrer">TheSportsDB</a></dd></div>
+            <div><dt>Geçmiş sezonlar ve program</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a></dd></div>
         </dl>
-        <p class="muted">football-data.co.uk verileri kişisel kullanım içindir. Bu sitedeki verileri başkalarıyla paylaşmayın veya ticari amaçla kullanmayın.</p>
+        <p class="muted mb-0">İkisi de ücretsiz ve anahtarsız. Yalnızca düğmeye bastığınızda istek gönderilir.</p>
     </section></div>
 </div>

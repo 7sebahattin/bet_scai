@@ -2,7 +2,7 @@
 
 Tek kullanıcılı futbol ve basketbol analiz paneli. PHP 8.5, MySQL / MariaDB, ücretsiz veri kaynakları.
 
-Durum: **Faz 2** tamam (futbol programı, sonuçları, istatistikleri ve oranları). Sırada Faz 3: futbol tahminleri.
+Durum: **Faz 2** tamam (beş ligin programı, sonuçları, takım ve maç ekranları). Sırada Faz 3: futbol tahminleri.
 
 - [Futbol verileri](docs/FUTBOL_VERILERI.md)
 - [Yayınlama ve ilk kurulum](docs/FAZ0_KURULUM.md)

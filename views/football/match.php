@@ -10,24 +10,24 @@ $teamLink = static fn (int $id, string $name): string => '<a href="/futbol/takim
     <div class="side"><?= $teamLink($home, $match['home']) ?></div>
     <div class="final"><?= $finished ? (int) $match['home_score'] . ' - ' . (int) $match['away_score'] : ($match['kickoff_at'] !== null ? e(local_time($match['kickoff_at'], 'H:i')) : '-') ?></div>
     <div class="side"><?= $teamLink($away, $match['away']) ?></div>
-    <p><?= e(long_date($match['match_date'])) ?><?= $finished && $match['kickoff_at'] !== null ? ', ' . e(local_time($match['kickoff_at'], 'H:i')) : '' ?><?= $match['date_confirmed'] ? '' : '. Tarih kesin değil.' ?></p>
+    <p><?= $match['round'] === null ? '' : (int) $match['round'] . '. hafta, ' ?><?= e(long_date($match['match_date'])) ?><?= $finished && $match['kickoff_at'] !== null ? ', ' . e(local_time($match['kickoff_at'], 'H:i')) : '' ?><?= $match['date_confirmed'] ? '' : '. Tarih kesin değil.' ?></p>
 </section>
 <div class="row g-4">
-    <div class="col-xl-5"><section class="panel"><h2><?= icon('performans', 44) ?>İstatistikler</h2>
-        <?php if ($statistics === []): ?><p class="muted"><?= $finished ? 'Bu maçın istatistiği kaynakta yok.' : 'İstatistikler maçtan sonra gelir.' ?></p><?php else: ?>
-        <dl class="versus"><?php foreach (require __DIR__ . '/labels.php' as $code => $name): if (!isset($statistics[$code])) { continue; } $d = $code === 'XG' ? 2 : 0; ?>
-            <div><dd><?= number($statistics[$code][$home] ?? null, $d) ?></dd><dt><?= e($name) ?></dt><dd><?= number($statistics[$code][$away] ?? null, $d) ?></dd></div>
-        <?php endforeach; ?></dl><?php endif; ?>
+    <div class="col-xl-5"><section class="panel"><h2><?= icon('performans', 44) ?>Bu sezon, maçtan önce</h2>
+        <dl class="versus">
+            <?php [$h, $a] = [$teams['home']['stats'], $teams['away']['stats']]; ?>
+            <div><dd><?= $h['all']['played'] ?></dd><dt>Oynadığı maç</dt><dd><?= $a['all']['played'] ?></dd></div>
+            <?php foreach (require __DIR__ . '/stats_rows.php' as $key => [$name, $percent]): ?><div><?php foreach ([$h, $a] as $i => $s): ?><?= $i === 1 ? '<dt>' . e($name) . '</dt>' : '' ?><dd><?= $s['all'][$key] === null ? '-' : ($percent ? '%' . number($s['all'][$key] * 100, 0) : number($s['all'][$key])) ?></dd><?php endforeach; ?></div><?php endforeach; ?>
+            <div><dd><?= number($h['home']['scored']) ?></dd><dt>İç sahada / deplasmanda attığı gol</dt><dd><?= number($a['away']['scored']) ?></dd></div>
+            <div><dd><?= number($h['home']['conceded']) ?></dd><dt>İç sahada / deplasmanda yediği gol</dt><dd><?= number($a['away']['conceded']) ?></dd></div>
+        </dl>
     </section></div>
-    <div class="col-xl-7"><section class="panel"><h2><?= icon('bahisler', 44) ?>Oranlar</h2>
-        <?php if ($odds === []): ?><p class="muted">Bu maç için henüz oran yok. Oranlar maçtan birkaç gün önce gelir.</p><?php else: ?>
-        <div class="table-responsive"><table class="table">
-            <thead><tr><th>Kaynak</th><?php foreach (['MS 1', 'MS X', 'MS 2', '2.5 Üst', '2.5 Alt'] as $h): ?><th class="num"><?= $h ?></th><?php endforeach; ?></tr></thead>
-            <tbody><?php foreach ($odds as $line): ?><tr>
-                <td><?= e($line['bookmaker']) ?><br><span class="muted small"><?= $line['closing'] ? 'Kapanış' : ($line['estimated'] ? 'İlk oran, yaklaşık ' : '') . e(local_time($line['captured_at'], 'd.m H:i')) ?></span></td>
-                <?php foreach (['1X2:HOME', '1X2:DRAW', '1X2:AWAY', 'TOTAL:OVER', 'TOTAL:UNDER'] as $s): ?><td class="num"><?= number($line['odds'][$s] ?? null) ?></td><?php endforeach; ?>
-            </tr><?php endforeach; ?></tbody>
-        </table></div>
-        <p class="muted mt-3">Oynayacağınız sitenin oranı farklı olabilir.</p><?php endif; ?>
+    <div class="col-xl-7"><section class="panel"><h2><?= icon('futbol', 44) ?>Aralarındaki maçlar</h2>
+        <?php if ($meetings === []): ?><p class="muted">Kayıtlı sezonlarda bu maçtan önce karşılaşmamışlar.</p><?php else: $rows = $meetings; require __DIR__ . '/match_list.php'; endif; ?>
     </section></div>
+    <?php foreach (['home' => $home, 'away' => $away] as $side => $focus): ?>
+    <div class="col-xl-6"><section class="panel"><h2><?= e($match[$side]) ?>, önceki 5 maç</h2>
+        <?php if ($teams[$side]['matches'] === []): ?><p class="muted">Kayıtlı maçı yok.</p><?php else: $rows = $teams[$side]['matches']; require __DIR__ . '/match_list.php'; endif; ?>
+    </section></div>
+    <?php endforeach; ?>
 </div>

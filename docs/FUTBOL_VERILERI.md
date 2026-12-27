@@ -1,15 +1,24 @@
 # Futbol verileri
 
+Ligler: Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Bu sezon ve önceki üç sezon tutulur.
+
 | Kaynak | Alınan | Sıklık |
 |---|---|---|
-| football-data.co.uk | Sonuçlar, istatistikler, Bet365 ve piyasa ortalaması oranları (son 4 sezon), yaklaşan maçlar | Dosya başına günde en çok 1 |
-| openfootball (CC0) | Sezon programı, yaklaşık tarihlerle | Dosya başına günde en çok 1 |
+| openfootball (CC0) | Geçmiş sezonların sonuçları, bu sezonun programı | Biten sezon bir kez, süren sezon günde en çok 1 |
+| TheSportsDB (açık anahtar: 123) | Bu sezonun sonuçları, yakın maçların kesin saatleri, geçmişin eksik sonuçları | Yakın haftalar en çok 3 saatte, uzak haftalar 14 günde bir, istekler arası 2 saniye |
 
-- İndirme yalnızca Veri Kaynakları ekranındaki düğmeyle başlar. Biten sezonlar bir kez indirilir.
-- Kaynak 401, 403 veya 429 yanıtı verirse ya da art arda iki kez yanıt vermezse o kaynağın kalan dosyaları denenmez. Engel aşılmaya çalışılmaz; CSV dosyaları topluca elle yüklenebilir.
-- football-data.co.uk verisi kişisel kullanım içindir. İndirilen dosyalar depoya eklenmez.
-- Skorlar yalnızca football-data.co.uk'den alınır. Programdaki tarih, kesin tarih gelene kadar "Tarih kesin değil" diye gösterilir.
-- football-data saatleri İngiltere saatidir, veritabanına UTC yazılır.
-- Kaynak, ilk oranların tam saatini vermez. Bu oranlar maçtan önceki son cuma veya salı 15.00 (İngiltere) sayılır ve `captured_estimated = 1` olur. Kapanış oranı `is_closing = 1` ile ayrılır.
-- xG yalnızca 2026/27 sezonunda vardır.
-- Kod: `app/Football/`. Takım adı eşlemesi: `app/Data/football_teams.php`. Yeni çıkan takımın adı eşleşmezse Veri Kaynakları ekranında elle seçilir.
+- İndirme yalnızca Veri Kaynakları ekranındaki düğmeyle başlar. Tarayıcı, iş bitene kadar sıradaki dosyayı ister; yarıda kesilirse kaldığı yerden sürer.
+- "Yakın hafta": tarihi 10 gün içinde veya geçmişte olup sonucu gelmemiş maçı bulunan hafta. Uzak haftalar, öne alınan maçlar kaçmasın diye yenilenir.
+- Kaynak 401, 403 veya 429 yanıtı verirse ya da üç kez üst üste yanıt vermezse 10 dakika denenmez. Engel aşılmaya çalışılmaz.
+- Biten maçın sonucunu başka kaynak değiştiremez. Yaklaşık program tarihi "Tarih kesin değil" diye gösterilir.
+- Saatler veritabanında UTC, ekranda İstanbul saatidir.
+- Kod: `app/Football/`. Takım adı eşlemesi: `app/Data/football_teams.php`. Eşleşmeyen ad, Veri Kaynakları ekranında elle seçilir.
+
+## Kullanılmayanlar
+
+- **football-data.co.uk:** Spor Toto Teşkilat Başkanlığı'nın 24.05.2021 tarihli, 40 sayılı kararıyla Türkiye'den erişime kapalı. Kullanılmaz, engel dolanılmaz. Bu yüzden geçmiş oran, şut, korner ve xG verisi yoktur.
+- **Süper Lig:** kapsam dışı.
+
+## Doğrulama (27.12.2026)
+
+2026/27'nin 720 oynanmış maçında TheSportsDB skorları ikinci bir kaynakla karşılaştırıldı, fark çıkmadı. openfootball'un önceki üç sezonunda 5.256 maçın 11'inin sonucu eksikti, yanlış sonuç bulunmadı.

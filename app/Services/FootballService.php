@@ -10,7 +10,7 @@ final class FootballService
 {
     public const PAGE_SIZE = 40;
     private const MATCH = 'SELECT m.id, m.match_date, m.kickoff_at, m.date_confirmed, m.status, m.home_score, m.away_score, m.home_team_id, m.away_team_id,
-            m.season_id, h.name AS home, a.name AS away
+            m.season_id, m.round, h.name AS home, a.name AS away
         FROM matches m JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id ';
 
     public function __construct(private readonly Database $db)
@@ -67,36 +67,51 @@ final class FootballService
     }
 
     /**
-     * Maç başına ortalamalar: istatistik => [all|home|away => [attığı/yaptığı, yediği/rakibin yaptığı]].
+     * Sezon özeti; $before verilirse yalnızca o günden önceki maçlar sayılır.
      *
-     * @return array{played: array<string, int>, averages: array<string, array<string, array{?float, ?float}>>}
+     * @return array<string, array{played: int, scored: ?float, conceded: ?float, over: ?float, both: ?float, clean: ?float}> all, home, away
      */
-    public function teamAverages(int $teamId, int $seasonId): array
+    public function teamStats(int $teamId, int $seasonId, ?string $before = null): array
     {
-        $rows = $this->db->rows("SELECT 'GOALS' AS code, m.home_team_id = ? AS is_home, COUNT(*) AS n,
-                SUM(IF(m.home_team_id = ?, m.home_score_regular, m.away_score_regular)) AS own, SUM(IF(m.home_team_id = ?, m.away_score_regular, m.home_score_regular)) AS other
-            FROM matches m WHERE m.season_id = ? AND m.status = 'finished' AND (m.home_team_id = ? OR m.away_team_id = ?) GROUP BY is_home
-            UNION ALL
-            SELECT s.stat_code, m.home_team_id = ?, COUNT(DISTINCT m.id), SUM(IF(s.team_id = ?, s.stat_value, 0)), SUM(IF(s.team_id = ?, 0, s.stat_value))
-            FROM matches m JOIN match_statistics s ON s.match_id = m.id
-            WHERE m.season_id = ? AND m.status = 'finished' AND (m.home_team_id = ? OR m.away_team_id = ?) GROUP BY s.stat_code, m.home_team_id = ?",
-            [$teamId, $teamId, $teamId, $seasonId, $teamId, $teamId, $teamId, $teamId, $teamId, $seasonId, $teamId, $teamId, $teamId]);
-        $sums = [];
-        foreach ($rows as $row) {
-            foreach (['all', $row['is_home'] ? 'home' : 'away'] as $place) {
-                $sum = $sums[$row['code']][$place] ?? [0, 0.0, 0.0];
-                $sums[$row['code']][$place] = [$sum[0] + (int) $row['n'], $sum[1] + (float) $row['own'], $sum[2] + (float) $row['other']];
-            }
+        $rows = $this->db->rows("SELECT m.home_team_id = ? AS is_home, m.home_score_regular AS h, m.away_score_regular AS a FROM matches m
+            WHERE m.season_id = ? AND m.status = 'finished' AND (m.home_team_id = ? OR m.away_team_id = ?) AND m.match_date < ?", [$teamId, $seasonId, $teamId, $teamId, $before ?? '9999-12-31']);
+        $stats = [];
+        foreach (['all' => null, 'home' => 1, 'away' => 0] as $place => $isHome) {
+            $games = array_values(array_filter($rows, static fn (array $r): bool => $isHome === null || (int) $r['is_home'] === $isHome));
+            $goals = array_map(static fn (array $r): array => $r['is_home'] ? [(int) $r['h'], (int) $r['a']] : [(int) $r['a'], (int) $r['h']], $games);
+            $average = static fn (callable $value): ?float => $goals === [] ? null : array_sum(array_map($value, $goals)) / count($goals);
+            $stats[$place] = [
+                'played' => count($goals),
+                'scored' => $average(static fn (array $g): int => $g[0]),
+                'conceded' => $average(static fn (array $g): int => $g[1]),
+                'over' => $average(static fn (array $g): int => (int) (array_sum($g) > 2)),
+                'both' => $average(static fn (array $g): int => (int) ($g[0] > 0 && $g[1] > 0)),
+                'clean' => $average(static fn (array $g): int => (int) ($g[1] === 0)),
+            ];
         }
-        $played = $averages = [];
-        foreach (['all', 'home', 'away'] as $place) {
-            $played[$place] = $sums['GOALS'][$place][0] ?? 0;
-            foreach ($sums as $code => $places) {
-                [$n, $own, $other] = $places[$place] ?? [0, 0, 0];
-                $averages[$code][$place] = $n === 0 ? [null, null] : [$own / $n, $other / $n];
-            }
-        }
-        return ['played' => $played, 'averages' => $averages];
+        return $stats;
+    }
+
+    /** @return list<array<string, mixed>> Verilen günden önceki son maçlar */
+    public function lastMatches(int $teamId, string $before, int $limit): array
+    {
+        return $this->db->rows(self::MATCH . "WHERE m.status = 'finished' AND m.match_date < ? AND (m.home_team_id = ? OR m.away_team_id = ?) ORDER BY m.match_date DESC LIMIT " . $limit, [$before, $teamId, $teamId]);
+    }
+
+    /** @return list<array<string, mixed>> İki takımın verilen günden önceki karşılaşmaları */
+    public function meetings(int $a, int $b, string $before): array
+    {
+        return $this->db->rows(self::MATCH . "WHERE m.status = 'finished' AND m.match_date < ? AND ((m.home_team_id = ? AND m.away_team_id = ?) OR (m.home_team_id = ? AND m.away_team_id = ?))
+            ORDER BY m.match_date DESC LIMIT 8", [$before, $a, $b, $b, $a]);
+    }
+
+    /** @return list<array<string, mixed>> Lig başına son durum */
+    public function leagueStatus(string $label): array
+    {
+        return $this->db->rows("SELECT l.name, l.code, SUM(m.status = 'finished') AS finished, COUNT(*) AS total, MAX(IF(m.status = 'finished', m.match_date, NULL)) AS last_result,
+                SUM(m.status <> 'finished' AND m.match_date < ?) AS waiting
+            FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id
+            WHERE p.code = 'football' AND l.is_active = 1 AND s.label = ? GROUP BY l.id, l.name, l.code ORDER BY FIELD(l.code, 'E0', 'SP1', 'D1', 'I1', 'F1')", [local_time(utc_now(), 'Y-m-d'), $label]);
     }
 
     /** @return array<string, mixed>|null */
@@ -104,29 +119,5 @@ final class FootballService
     {
         $match = $this->db->row(self::MATCH . "JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports p ON p.id = l.sport_id WHERE m.id = ? AND p.code = 'football'", [$id]);
         return $match === null ? null : $match + (array) $this->db->row('SELECT s.label AS season, l.name AS league, l.code AS league_code FROM seasons s JOIN leagues l ON l.id = s.league_id WHERE s.id = ?', [$match['season_id']]);
-    }
-
-    /** @return array<string, array<int, string>> istatistik => [takım => değer] */
-    public function matchStatistics(int $matchId): array
-    {
-        $result = [];
-        foreach ($this->db->rows('SELECT team_id, stat_code, stat_value FROM match_statistics WHERE match_id = ?', [$matchId]) as $row) {
-            $result[$row['stat_code']][(int) $row['team_id']] = $row['stat_value'];
-        }
-        return $result;
-    }
-
-    /** @return list<array<string, mixed>> Her satır: şirketin bir andaki 1X2 ve 2.5 oranları */
-    public function matchOdds(int $matchId): array
-    {
-        $lines = [];
-        foreach ($this->db->rows("SELECT b.name AS bookmaker, o.captured_at, o.captured_estimated, o.is_closing, CONCAT(k.code, ':', x.code) AS selection, o.decimal_odds
-            FROM odds_snapshots o JOIN bookmakers b ON b.id = o.bookmaker_id JOIN market_selections x ON x.id = o.market_selection_id JOIN markets k ON k.id = x.market_id
-            WHERE o.match_id = ? AND (k.code = '1X2' OR o.line_value = 2.5) ORDER BY b.id, o.is_closing, o.captured_at, o.id", [$matchId]) as $row) {
-            $key = $row['bookmaker'] . $row['is_closing'] . $row['captured_at'];
-            $lines[$key] ??= ['bookmaker' => $row['bookmaker'], 'captured_at' => $row['captured_at'], 'estimated' => (bool) $row['captured_estimated'], 'closing' => (bool) $row['is_closing'], 'odds' => []];
-            $lines[$key]['odds'][$row['selection']] = $row['decimal_odds'];
-        }
-        return array_values($lines);
     }
 }
