@@ -9,7 +9,7 @@ Ligler: Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Bu sezon ve önce
 
 - İndirme yalnızca Veri Kaynakları ekranındaki düğmeyle başlar. Tarayıcı, iş bitene kadar sıradaki dosyayı ister; yarıda kesilirse kaldığı yerden sürer.
 - "Yakın hafta": tarihi 10 gün içinde veya geçmişte olup sonucu gelmemiş maçı bulunan hafta. Uzak haftalar, öne alınan maçlar kaçmasın diye yenilenir.
-- İstek sınırı dolarsa (429) ekran 65 saniye bekleyip kendiliğinden sürer. 10 dakikada dört kez dolarsa durur.
+- İstek sınırı dolarsa (429) ekran 65 saniye bekleyip kendiliğinden sürer. Sonraki 10 dakika istekler arası 6 saniyeye çıkar. Arada hiç veri alınamadan dört kez dolarsa durur.
 - Kaynak 401 veya 403 yanıtı verirse ya da üç kez üst üste yanıt vermezse 10 dakika denenmez. Engel aşılmaya çalışılmaz.
 - Biten maçın sonucunu başka kaynak değiştiremez. Yaklaşık program tarihi "Tarih kesin değil" diye gösterilir.
 - Saatler veritabanında UTC, ekranda İstanbul saatidir.

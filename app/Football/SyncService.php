@@ -13,9 +13,11 @@ use Throwable;
 final class SyncService
 {
     private const RETRY_MINUTES = 10;
-    /** İstek sınırı dolunca beklenen süre ve 10 dakika içinde en çok kaç kez bekleneceği. */
+    /** İstek sınırı dolunca beklenen süre ve arada hiç veri alınamadan en çok kaç kez denendiği. */
     private const LIMIT_WAIT = 65;
     private const LIMIT_TRIES = 4;
+    /** Son 10 dakikada sınır dolduysa istekler arasındaki süre bu kadar katına çıkar. */
+    private const SLOWDOWN = 2;
     /** Oynanan haftalar en çok bu sıklıkta yenilenir. */
     private const ROUND_HOURS = 3;
     /** Bugünden kaç gün sonrasına kadarki haftaların kesin saati alınır. */
@@ -119,11 +121,11 @@ final class SyncService
         return $blocked;
     }
 
-    /** Son 10 dakikada kaç kez istek sınırına takıldık? */
+    /** Son 10 dakikada, son başarılı istekten bu yana kaç kez istek sınırına takıldık? */
     private function limitHits(string $source): int
     {
-        return (int) $this->db->value('SELECT COUNT(*) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status = 429 AND r.requested_at > ?',
-            [$source, gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
+        return (int) $this->db->value('SELECT COUNT(*) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status = 429 AND r.requested_at > ?
+            AND r.id > (SELECT COALESCE(MAX(o.id), 0) FROM api_request_logs o WHERE o.data_source_id = d.id AND o.error_code IS NULL)', [$source, gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
     }
 
     /** İstek sınırı dolduysa kaç saniye daha beklenmeli? */
@@ -164,8 +166,10 @@ final class SyncService
     {
         if ($source === 'thesportsdb') {
             $last = $this->db->value('SELECT MAX(requested_at) FROM api_request_logs WHERE data_source_id = ?', [$sourceId]);
-            if ($last !== null && strtotime($last . ' UTC') + $this->pauseSeconds >= time()) {
-                sleep($this->pauseSeconds);
+            $limited = $this->db->value('SELECT COUNT(*) FROM api_request_logs WHERE data_source_id = ? AND http_status = 429 AND requested_at > ?', [$sourceId, gmdate('Y-m-d H:i:s', time() - self::RETRY_MINUTES * 60)]);
+            $pause = $this->pauseSeconds * ((int) $limited > 0 ? self::SLOWDOWN : 1);
+            if ($last !== null && strtotime($last . ' UTC') + $pause >= time()) {
+                sleep($pause);
             }
         }
         $start = hrtime(true);

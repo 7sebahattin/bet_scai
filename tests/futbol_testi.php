@@ -145,5 +145,10 @@ for ($i = 0; $i < 3; $i++) {
     $result = $sync->next();
 }
 check(!$result['ok'] && $result['wait'] === 0 && $sync->next()['done'] && count($fake->urls) === 4 && count($sync->failures()) === 1, 'dördüncü kez dolunca durulur');
+$db->run('UPDATE data_files SET failed_at = NULL');
+$db->run('UPDATE api_request_logs SET requested_at = ?', [gmdate('Y-m-d H:i:s', time() - 70)]);
+$db->run("INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, requested_at) SELECT data_source_id, '/x', params_hash, 200, requested_at FROM api_request_logs LIMIT 1");
+$result = $sync->next();
+check($result['ok'] && $result['wait'] > 60, 'arada veri alındıysa sayaç sıfırlanır, indirme sürer');
 wipe($db);
 echo "Tüm futbol testleri geçti.\n";
