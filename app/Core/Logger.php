@@ -11,11 +11,12 @@ final class Logger
     public static function exception(Throwable $e): void
     {
         $message = str_replace(["\r", "\n"], ' ', $e->getMessage());
-        try {
-            $config = Config::current();
-            $message = str_replace([$config->dbPassword, $config->accessKey], '***', $message);
-        } catch (Throwable) {
-            // Ayar okunamadan oluşan hatada silinecek gizli değer de yoktur.
+        foreach ([static fn (): array => [Config::current()->dbPassword, Config::current()->accessKey], ApiKeys::secrets(...)] as $secrets) {
+            try {
+                $message = str_replace($secrets(), '***', $message);
+            } catch (Throwable) {
+                // Ayar okunamadan oluşan hatada silinecek gizli değer de yoktur.
+            }
         }
         error_log(sprintf('%s: %s (%s:%d)', $e::class, $message, basename($e->getFile()), $e->getLine()));
     }

@@ -105,6 +105,27 @@ final class Auth
         return null;
     }
 
+    /** Şifresini unutan yönetici, sunucudaki erişim anahtarıyla yenisini belirler. Deneme sınırı girişle ortaktır. */
+    public static function resetPassword(#[\SensitiveParameter] string $accessKey, #[\SensitiveParameter] string $new, #[\SensitiveParameter] string $repeat, string $ip): ?string
+    {
+        $attemptId = self::registerAttempt($ip);
+        if ($attemptId === null) {
+            return 'Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin.';
+        }
+        if (!hash_equals(hash('sha256', Config::current()->accessKey), hash('sha256', $accessKey))) {
+            return 'Erişim anahtarı yanlış.';
+        }
+        self::clearAttempts($ip, $attemptId);
+        $user = (array) App::db()->row('SELECT id, username FROM users ORDER BY id LIMIT 1');
+        $problem = Password::problem($new, $repeat, (string) $user['username']);
+        if ($problem !== null) {
+            return $problem;
+        }
+        App::db()->run('UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?', [Password::hash($new), $user['id']]);
+        self::login((array) App::db()->row('SELECT * FROM users WHERE id = ?', [$user['id']]));
+        return null;
+    }
+
     public static function clearAttempts(string $ip, int $attemptId): void
     {
         App::db()->run('DELETE FROM login_attempts WHERE ip_hash = ? AND success = 0 AND id <> ?', [self::ipHash($ip), $attemptId]);

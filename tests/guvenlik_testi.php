@@ -5,6 +5,7 @@ declare(strict_types=1);
 ob_start(); // Komut satırında oturum başlıkları çıktıdan önce gönderilebilsin
 require __DIR__ . '/ortak.php';
 
+use App\Core\ApiKeys;
 use App\Core\App;
 use App\Core\Config;
 use App\Core\Database;
@@ -68,6 +69,17 @@ $log = (string) tempnam(sys_get_temp_dir(), 'log');
 ini_set('error_log', $log);
 Logger::exception(new RuntimeException('hata: ' . getenv('TEST_DB_SIFRE') . ' ' . str_repeat('x', 16)));
 check(str_contains((string) file_get_contents($log), 'RuntimeException: hata: *** *** (guvenlik_testi.php:'), 'gizli değerler günlüğe yazılmaz');
+ApiKeys::$directory = sys_get_temp_dir() . '/anahtar' . bin2hex(random_bytes(4));
+mkdir(ApiKeys::$directory);
+ApiKeys::set('odds_api', 'gizli-anahtar-42');
+Logger::exception(new RuntimeException('istek: gizli-anahtar-42 ' . str_repeat('x', 16)));
+check(str_contains((string) file_get_contents($log), 'istek: *** ***') && !str_contains((string) file_get_contents($log), 'gizli-anahtar'), 'API anahtarı günlüğe yazılmaz');
+file_put_contents(ApiKeys::$directory . '/bet-anahtarlar.php', '<?php return [');
+Logger::exception(new RuntimeException('bozuk: ' . getenv('TEST_DB_SIFRE')));
+check(str_contains((string) file_get_contents($log), 'bozuk: ***'), 'anahtar dosyası bozukken de şifre silinir');
+unlink(ApiKeys::$directory . '/bet-anahtarlar.php');
+rmdir(ApiKeys::$directory);
+ApiKeys::$directory = null;
 ini_set('error_log', '');
 unlink($log);
 $copy = sys_get_temp_dir() . '/bet' . bin2hex(random_bytes(4));

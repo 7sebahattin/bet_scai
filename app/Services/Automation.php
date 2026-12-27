@@ -53,6 +53,7 @@ final class Automation
         (new BetService($db))->settle();
         (new ResultService($db))->settle();
         self::analyse($db);
+        (new BackupService($db))->daily();
     }
 
     /** Bir gün içinde başlayacak maçları 3 saatte bir kendiliğinden analiz eder; böylece başarı yalnızca seçilen değil bütün maçlarla ölçülür. */

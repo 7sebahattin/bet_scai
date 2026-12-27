@@ -58,6 +58,7 @@ jobs:
           php tests/basketbol_testi.php
           php tests/oran_kasa_testi.php
           php tests/performans_testi.php
+          php tests/yedek_testi.php
           tests/uygulama_testi.sh
 
       - name: Dağıtım betiği testi
@@ -108,39 +109,43 @@ jobs:
       REMOTE_DIR: bet.scai.tr
       APP_DIR: bet_app
       SITE: https://bet.scai.tr
+    outputs:
+      sonuc: ${{ steps.yayin.outcome }}
     steps:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
-      - name: FTP bilgilerini kontrol et
-        env:
-          FTP_USER: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
-        run: |
-          if [ -z "$FTP_USER" ] || [ -z "$FTP_PASS" ]; then
-            echo "::error::FTP_USER ve FTP_PASS tanımlı değil. Settings > Secrets and variables > Actions bölümünden ekleyin."
-            exit 1
-          fi
+      - name: Yayınla
+        id: yayin
+        continue-on-error: true
+        uses: ./.github/actions/yayinla
+        with:
+          kullanici: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          sifre: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
+          tam: ${{ inputs.tam }}
 
-      - name: lftp kurulumu
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq lftp
+  # Hosting bazen GitHub makinesinin adresini reddeder. İkinci iş başka bir makinede, başka adresle çalışır.
+  deploy-2:
+    name: FTPS Dağıtımı, ikinci deneme
+    needs: deploy
+    if: needs.deploy.outputs.sonuc == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: deploy-bet-scai-tr
+      cancel-in-progress: false
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST || 'talom.wlsrv.com' }}
+      REMOTE_DIR: bet.scai.tr
+      APP_DIR: bet_app
+      SITE: https://bet.scai.tr
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
 
-      - name: FTPS ile sunucuya dağıt
-        env:
-          FTP_USER: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
-          FTP_PASS: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
-          TAM: ${{ inputs.tam }}
-        run: |
-          # Yanıt vermeyen adreste bağlantı denemesi 2 dakika yerine 15 saniyede bıraksın
-          sudo sysctl -q net.ipv4.tcp_syn_retries=3
-          export ADRES="ftp://$FTP_HOST:21"
-          .github/dagit.sh
-
-      - name: Canlı siteyi kontrol et
-        run: |
-          set -euo pipefail
-          curl -sSL --fail --max-time 30 --retry 3 "$SITE/" | grep -q 'bet.scai.tr'
-          test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/bet-kontrol/inc/ortak.php")" = 403
-          test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/assets/css/app.css")" = 200
+      - name: Yayınla
+        uses: ./.github/actions/yayinla
+        with:
+          kullanici: ${{ secrets.FTP_USERNAME || secrets.FTP_USER }}
+          sifre: ${{ secrets.FTP_PASSWORD || secrets.FTP_PASS }}
+          tam: ${{ inputs.tam }}

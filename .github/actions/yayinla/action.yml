@@ -1,0 +1,51 @@
+name: Yayınla
+description: Değişen dosyaları FTPS ile sunucuya yükler ve canlı siteyi kontrol eder
+inputs:
+  kullanici:
+    description: FTP kullanıcı adı
+    required: true
+  sifre:
+    description: FTP şifresi
+    required: true
+  tam:
+    description: Değişmeyen dosyaları da yükle
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: FTP bilgilerini kontrol et
+      env:
+        FTP_USER: ${{ inputs.kullanici }}
+        FTP_PASS: ${{ inputs.sifre }}
+      shell: bash
+      run: |
+        if [ -z "$FTP_USER" ] || [ -z "$FTP_PASS" ]; then
+          echo "::error::FTP_USER ve FTP_PASS tanımlı değil. Settings > Secrets and variables > Actions bölümünden ekleyin."
+          exit 1
+        fi
+
+    - name: lftp kurulumu
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq lftp
+
+    - name: FTPS ile sunucuya dağıt
+      env:
+        FTP_USER: ${{ inputs.kullanici }}
+        FTP_PASS: ${{ inputs.sifre }}
+        TAM: ${{ inputs.tam }}
+      shell: bash
+      run: |
+        # Yanıt vermeyen adreste bağlantı denemesi 2 dakika yerine 15 saniyede bıraksın
+        sudo sysctl -q net.ipv4.tcp_syn_retries=3
+        export ADRES="ftp://$FTP_HOST:21"
+        .github/dagit.sh
+
+    - name: Canlı siteyi kontrol et
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -sSL --fail --max-time 30 --retry 3 "$SITE/" | grep -q 'bet.scai.tr'
+        test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/bet-kontrol/inc/ortak.php")" = 403
+        test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/assets/css/app.css")" = 200

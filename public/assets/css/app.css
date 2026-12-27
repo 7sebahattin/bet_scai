@@ -211,3 +211,6 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:1rem}
 .actions .btn{margin:0;min-height:48px}
 @media(max-width:700px){.compact td,.compact th{padding-inline:.2rem;font-size:.92rem}}
+.log{max-height:20rem;overflow:auto;margin:.6rem 0 0;padding:0;list-style:none;font-size:.88rem;overflow-wrap:anywhere}
+.log li{padding:.4rem 0;border-bottom:1px solid var(--bs-border-color)}
+.checks dd{flex:none}

@@ -33,6 +33,12 @@ final class ApiKeys
         }
     }
 
+    /** Günlükten silinecek değerler. @return list<string> */
+    public static function secrets(): array
+    {
+        return array_values(array_filter(self::all(), static fn (mixed $key): bool => is_string($key) && $key !== ''));
+    }
+
     /** @return array<string, string> */
     private static function all(): array
     {

@@ -82,6 +82,9 @@ final class App
         if ($request->path === '/giris') {
             return (new AuthController())->login($request);
         }
+        if ($request->path === '/sifre-sifirla') {
+            return (new AuthController())->reset($request);
+        }
         if (Auth::user() === null) {
             return Response::redirect('/giris');
         }

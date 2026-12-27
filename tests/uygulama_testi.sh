@@ -39,6 +39,17 @@ done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/yok-boyle)" 404 'olmayan sayfa'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/futbol/mac?id=1")" 404 'olmayan maç'
 
+# Yedek: alınır, listelenir, indirilir; listede olmayan dosya verilmez
+bekle "$(gonder /ayarlar islem=yedek_al)" 303 'yedek alma'
+yedek="$(istek $a/ayarlar | grep -o 'value="bet-[^"]*' | sed -n '1s/.*"//p')"
+[ -n "$yedek" ] || hata 'yedek listede yok'
+bekle "$(gonder /ayarlar islem=yedek_indir "dosya=$yedek")" 200 'yedek indirme'
+gzip -dc "$g/yanit" | tail -1 | grep -q '^-- Yedek tamam$' || hata 'indirilen yedek eksik'
+[ "$(stat -c %a "$g/bet_app/storage/backups/$yedek")" = 600 ] || hata 'yedek dosyasının izni'
+for d in ../../../bet-ayar.php '../logs/app.log' "$yedek/../$yedek" bet-20200101-000000-abcdef.sql.gz ''; do
+  bekle "$(gonder /ayarlar islem=yedek_indir "dosya=$d")" 404 "yedek dışındaki dosya verilmez: $d"
+done
+
 # Futbol ekranları: ağ kullanmadan, uydurma iki maçla
 gun="$(php -r 'echo gmdate("Y-m-d", time() + 60 * 86400);')"
 php "$kok/tests/ornek_maclar.php"
@@ -93,6 +104,46 @@ bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/cikis)" 419 'CSRF jetonsuz istek reddedilir'
 istek -D "$g/baslik" -o /dev/null $a/; grep -qi '^content-security-policy' "$g/baslik" || hata 'güvenlik başlığı'
 
+# Tarama: App.php'deki her adres kendiliğinden denenir, yeni eklenen adres de kapsama girer
+adresler="$(grep -oP "path === '\K/[^']+" "$kok/app/Core/App.php" | sort -u)"
+[ "$(wc -l <<<"$adresler")" -gt 18 ] || hata 'adres listesi okunamadı'
+alanlar="$(grep -rhoP "(query|decimal|input)\('\K\w+" "$kok/app/Controllers" | sort -u | grep -v '^password\|_token')"
+jeton="$(istek "$a/ayarlar" | grep -o 'name="_token" value="[a-f0-9]*' | sed -n '1s/.*"//p')"
+for kotu in "'\"><script>alert(1)</script>" "1' OR '1'='1" '-1' '99999999999999999999' '../../etc/passwd' $'\xff\xfe'; do
+  sorgu=(); dizi=()
+  for x in $alanlar; do sorgu+=(--data-urlencode "$x=$kotu"); dizi+=(-d "$x[]=1"); done
+  for y in / $adresler; do
+    kod="$(istek -G -o "$g/yanit" -w '%{http_code}' "${sorgu[@]}" "$a$y")"
+    [ "$kod" -lt 500 ] || hata "bozuk girdi hataya yol açıyor: $y ($kotu)"
+    if grep -q '<script>alert(1)' "$g/yanit"; then hata "kaçışsız çıktı: $y"; fi
+    # Aynı girdiler form olarak; veri indiren ve oturumu kapatan adresler dışında. mac=2, bahis formunun açılması içindir.
+    case "$y" in /otomatik|/cikis|/kurulum|/giris|/sifre-sifirla) continue ;; esac
+    for sabit in x=1 mac=2; do
+      [ "$(istek -o "$g/yanit" -w '%{http_code}' -d "_token=$jeton" "${sorgu[@]}" -d $sabit "$a$y")" -lt 500 ] || hata "bozuk form: $y ($kotu)"
+      if grep -q '<script>alert(1)' "$g/yanit"; then hata "kaçışsız form yanıtı: $y"; fi
+    done
+  done
+done
+for y in / $adresler; do
+  bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 "$a$y")" 419 "jetonsuz istek reddedilir: $y"
+  [ "$(istek -G -o "$g/yanit" -w '%{http_code}' "${dizi[@]}" "$a$y")" -lt 500 ] || hata "dizi girdisi: $y"
+  case "$y" in /otomatik|/cikis|/kurulum|/giris|/sifre-sifirla) continue ;; esac
+  [ "$(istek -o "$g/yanit" -w '%{http_code}' -d "_token=$jeton" "${dizi[@]}" "$a$y")" -lt 500 ] || hata "dizi formu: $y"
+done
+c="$g/c0"
+for y in / $adresler; do
+  case "$y" in /kurulum|/giris|/sifre-sifirla) continue ;; esac
+  bekle "$(yon "$y")" "$a/giris" "girişsiz kapalı: $y"
+  bekle "$(HEDEF="$y" gonder /giris x=1)" 303 "girişsiz form kapalı: $y"
+done
+for y in /giris /sifre-sifirla; do
+  bekle "$(gonder $y "username='\"><script>alert(1)</script>" 'access_key=<script>alert(1)</script>' password=x)" 422 "bozuk giriş: $y"
+  if grep -q '<script>alert(1)' "$g/yanit"; then hata "kaçışsız form yanıtı: $y"; fi
+done
+c="$g/c1"
+curl -sS --noproxy '*' -o /dev/null -D "$g/baslik" -H 'X-Forwarded-Proto: https' $a/giris
+grep -i '^set-cookie: __Host-bet=' "$g/baslik" | grep -i secure | grep -i httponly | grep -qi 'samesite=lax' || hata 'oturum çerezi'
+
 # Göç yarıda kalınca açıklama çıkar, düzelince kaldığı yerden sürer
 log="$g/bet_app/storage/logs/app.log"
 [ ! -e "$log" ] || hata 'beklenmeyen günlük kaydı'
@@ -100,8 +151,12 @@ goc="$g/bet_app/database/migrations/999_deneme.sql"
 printf 'CREATE TABLE deneme (id INT);\n\nINSERT INTO olmayan VALUES (1);\n' >"$goc"
 bekle "$(yon /)" "$a/guncelleme" 'yeni göç güncelleme ekranını açar'
 bekle "$(gonder /guncelleme)" 500 'hatalı göç'
+[ "$(ls "$g/bet_app/storage/backups" | wc -l)" = 2 ] || hata 'göçten önce yedek alınmadı'
+bekle "$(gonder /guncelleme)" 500 'hatalı göç, yeniden'
+[ "$(ls "$g/bet_app/storage/backups" | wc -l)" = 2 ] || hata 'yarım göçte yeniden yedek alındı'
 grep -q 'kaldığı yerden sürer' "$g/yanit" && grep -q 'PDOException' "$log" || hata 'yarım göç açıklaması'
 rm "$goc"
+istek $a/ayarlar | grep 'Hata kayıtları' >/dev/null || hata 'hata kayıtları görünmüyor'
 
 # Yakalanamayan PHP hatasında boş sayfa yerine açıklama
 sinif="$g/bet_app/app/Controllers/PerformanceController.php"
@@ -124,7 +179,17 @@ c="$g/c2"; bekle "$(yon /)" "$a/giris" 'diğer cihaz kapanır'
 c="$g/c1"; bekle "$(HEDEF=/cikis gonder /)" 303 'çıkış'
 bekle "$(yon /)" "$a/giris" 'çıkıştan sonra kapalı'
 
+# Unutulan şifre, erişim anahtarıyla değişir; yanlış anahtar aynı deneme sınırına girer
+bekle "$(gonder /sifre-sifirla access_key=yanlis "password=$s1" "password_repeat=$s1")" 422 'yanlış anahtarla sıfırlama'
+bekle "$(gonder /sifre-sifirla "access_key=$ANAHTAR" password=kisa password_repeat=kisa)" 422 'kısa şifreyle sıfırlama'
+bekle "$(gonder /sifre-sifirla "access_key=$ANAHTAR" "password=$s1" "password_repeat=$s1")" 303 'şifre sıfırlama'
+bekle "$(istek -o /dev/null -w '%{http_code}' $a/ayarlar)" 200 'sıfırlayan cihaz girer'
+bekle "$(HEDEF=/cikis gonder /)" 303 'çıkış'
+bekle "$(gonder /giris username=yonetici "password=$s2")" 422 'eski şifre geçmez'
+bekle "$(gonder /giris username=yonetici "password=$s1")" 303 'yeni şifre geçer'
+bekle "$(HEDEF=/cikis gonder /)" 303 'çıkış'; s2="$s1"
 for i in 1 2 3 4 5; do bekle "$(gonder /giris username=yonetici password=yanlis)" 422 "hatalı giriş $i"; done
+bekle "$(gonder /sifre-sifirla "access_key=$ANAHTAR" "password=$s1" "password_repeat=$s1")" 422 'sınır sıfırlamayı da kapsar'
 bekle "$(gonder /giris username=yonetici "password=$s2")" 422 'sınır dolunca doğru şifre de bekler'
 grep -q '15 dakika' "$g/yanit" || hata 'sınır mesajı'
 if grep -qiE 'warning|fatal|deprecated|notice' "$g/php.log" || compgen -G "$g/bet_app/storage/logs/*" >/dev/null; then hata 'PHP uyarısı veya günlük kaydı var'; fi

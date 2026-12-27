@@ -69,6 +69,6 @@ Resmi belgeler: [API-Football](https://www.api-football.com/documentation-v3), [
 4. Basketbol veri ve tahmin motoru
 5. Oran ve kasa
 6. Performans, geriye dönük test, model sürümleri
-7. Güvenlik testleri, yedekleme, canlıya alma
+7. Güvenlik testleri, yedekleme, canlıya alma (tamam)
 
 Tahminler Faz 3'ten itibaren kaydedildiği için `predictions`, `model_versions` ve ilgili tablolar Faz 1'de oluşturulur.

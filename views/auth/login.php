@@ -8,3 +8,4 @@
     <input class="form-control" id="password" name="password" type="password" required autocomplete="current-password">
     <button class="btn btn-main w-100">Giriş yap</button>
 </form>
+<p class="mt-3 mb-0"><a href="/sifre-sifirla">Şifremi unuttum</a></p>
