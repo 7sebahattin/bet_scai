@@ -143,7 +143,7 @@ $groups = $read($football_match);
 check($groups[0]['is_manual'] && $groups[0]['margin'] === null && $groups[0]['options']['HOME']['fair'] === null && $near($groups[0]['options']['HOME']['market'], $fair), 'eksik markette marj yok, piyasa Pinnacle');
 check((float) $db->value('SELECT offered_odds FROM predictions WHERE id = ?', [$stored['id']]) === 2.1, 'yazılan oran değişmez');
 $book->save($football_match, 'AVG', '1X2', 0.0, ['HOME' => 1.9, 'DRAW' => 3.7, 'AWAY' => 4.0], 'odds_api');
-check($read($football_match)[1]['options']['HOME']['odds'] === 1.9, 'son oran geçerlidir');
+check(array_column($read($football_match), 'code')[1] === 'iddaa' && $read($football_match)[2]['options']['HOME']['odds'] === 1.9, 'son oran geçerlidir');
 $filters = ['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => 0];
 $found = (new ValueService($db))->find($filters);
 check($found['matches'] === 1 && $found['priced'] === 1 && array_column($found['rows'], 'odds') === [2.4, 2.0], 'değer listesi: elle girilen oran öncelikli');

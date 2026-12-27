@@ -8,18 +8,20 @@ $percent = static fn (?float $p): string => $p === null ? '-' : '%' . number($p 
 $signed = static fn (?float $v): string => $v === null ? '-' : ($v >= 0 ? '+%' : '-%') . number(abs($v) * 100, 1);
 $tone = static fn (?float $v): string => $v === null ? '' : ($v > 0 ? 'gain' : 'loss');
 $input = static fn (string $name, string $label): string => '<div><label for="' . $name . '">' . e($label) . '</label><input class="form-control" id="' . $name . '" name="' . $name . '" inputmode="decimal" autocomplete="off"></div>';
+$sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması (kıyas için)', 'pinnacle' => 'Pinnacle, yabancı site (kıyas için)'];
 ?>
 <section class="panel mb-4" id="oranlar">
     <h2><?= icon('bahisler', 44) ?>Oranlar ve değer</h2>
     <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maç için kayıtlı oran yok. Bahis sitenizdeki oranı aşağıya yazın.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
     <?php else: ?>
+    <?php if ($open && !array_any($odds, static fn (array $g): bool => $g['code'] === 'iddaa')): ?><div class="alert alert-warning"><strong>Bu maçın iddaa oranı henüz yok.</strong> Aşağıdaki yabancı oranlar yalnızca kıyas içindir. iddaa oranı, maç bültene girince 09.00'dan sonraki günlük okumada eklenir.</div><?php endif; ?>
     <?php foreach ($titles as $code => $title): $groups = array_filter($odds, static fn (array $g): bool => $g['market'] === $code); if ($groups === []) { continue; } ?>
     <h3><?= $title ?></h3>
     <div class="table-responsive"><table class="table value-table">
         <thead><tr><th>Seçenek</th><th class="num">Oran</th><th class="num">Piyasa</th><th class="num">Model</th><th class="num">Değer</th><th class="num">Temkinli değer</th><?= $open ? '<th><span class="visually-hidden">İşlem</span></th>' : '' ?></tr></thead>
         <?php foreach ($groups as $group): ?>
         <tbody>
-            <tr class="group"><th colspan="7" scope="rowgroup"><?= e($group['bookmaker']) ?>, <?= e(local_time($group['captured_at'], 'd.m H:i')) ?><?= $group['margin'] === null ? '' : ', marj %' . number($group['margin'] * 100, 1) ?></th></tr>
+            <tr class="group"><th colspan="7" scope="rowgroup"><?= e($sources[$group['code']] ?? $group['bookmaker'] . ' (sizin yazdığınız)') ?>, <?= e(local_time($group['captured_at'], 'd.m H:i')) ?><?= $group['margin'] === null ? '' : ', marj %' . number($group['margin'] * 100, 1) ?></th></tr>
             <?php foreach ($group['options'] as $side => $o): ?><tr>
                 <td><?= e(OddsBook::label($code, $side, $o['line'], $match['home'], $match['away'])) ?></td><td data-label="Oran" class="num"><strong><?= number($o['odds']) ?></strong></td>
                 <td data-label="Piyasa" class="num"><?= $percent($o['market']) ?></td><td data-label="Model" class="num"><?= $percent($o['p']) ?></td>
@@ -31,7 +33,7 @@ $input = static fn (string $name, string $label): string => '<div><label for="' 
     </table></div>
     <?php endforeach; ?>
     <p class="muted mt-3"><strong>Değer</strong>, model haklıysa 100 liralık bahsin uzun vadede ortalama getirisidir. <strong>Temkinli değer</strong> modelle piyasanın ortasını alır; ikisi de artıda değilse seçenek değerli sayılmaz. %10'dan büyük değer çoğu zaman modelin bilmediği bir haberi (sakatlık, kadro) gösterir.</p>
-    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">Pinnacle ve piyasa ortalaması karşılaştırma içindir. iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa onu aşağıya yazın.</p><?php endif; ?>
+    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa onu aşağıya yazın.</p><?php endif; ?>
     <?php endif; ?>
     <?php if ($prediction === null && $odds !== []): ?><p class="muted">Değer hesabı için önce maçı analiz edin.</p><?php endif; ?>
     <?php if ($open): ?>

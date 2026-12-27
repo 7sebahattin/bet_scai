@@ -204,7 +204,7 @@ final class OddsBook
         }
         unset($group);
         $groups = array_map(static fn (array $g): array => array_diff_key($g, ['odds' => 0, 'ids' => 0, 'fair' => 0, 'group' => 0]), $groups);
-        usort($groups, static fn (array $a, array $b): int => [array_search($a['market'], array_keys(self::MARKETS), true), $a['line'] !== 0.0, !$a['is_manual'], $a['code']] <=> [array_search($b['market'], array_keys(self::MARKETS), true), $b['line'] !== 0.0, !$b['is_manual'], $b['code']]);
+        usort($groups, static fn (array $a, array $b): int => [array_search($a['market'], array_keys(self::MARKETS), true), $a['line'] !== 0.0, !$a['is_manual'], $a['code'] !== IddaaBulletin::SOURCE, $a['code']] <=> [array_search($b['market'], array_keys(self::MARKETS), true), $b['line'] !== 0.0, !$b['is_manual'], $b['code'] !== IddaaBulletin::SOURCE, $b['code']]);
         return $groups;
     }
 }

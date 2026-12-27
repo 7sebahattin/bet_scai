@@ -38,7 +38,7 @@
     <?php if ($hasNbaKey): ?></details><?php endif; ?>
 </section>
 <section class="panel mb-4" id="oranlar">
-    <h2><?= icon('bahisler', 44) ?>Oran anahtarı</h2>
+    <h2><?= icon('bahisler', 44) ?>Yabancı oranlar (kıyas için)</h2>
     <?php if ($hasOddsKey): ?><p>Anahtar kayıtlı. Maçına 24 saatten az kalan liglerin oranları kendiliğinden iniyor. Bu ay <?= $credits ?> kredi kaldı<?= $lastOdds === null ? '' : ', son oran ' . e(local_time($lastOdds)) ?>.</p><details><summary>Anahtarı değiştir</summary><?php else: ?>
     <p>İsteğe bağlı. <a href="https://the-odds-api.com/" rel="noreferrer">the-odds-api.com</a> adresinde ücretsiz (Starter) planı seçin, e-postanıza gelen anahtarı buraya yapıştırın. Pinnacle ve piyasa ortalaması oranları iner, modelle karşılaştırılır. Anahtar olmadan da oranları maç sayfasından elle yazabilirsiniz.</p><?php endif; ?>
     <?php $source = 'odds_api'; require __DIR__ . '/key_form.php'; ?>
@@ -47,7 +47,7 @@
 <section class="panel mb-4">
     <h2><?= icon('bahisler', 44) ?>iddaa oranları</h2>
     <p>iddaa.com bülteni her gün saat 09.00'dan sonra bir kez okunur. Anahtar gerekmez. Standart oranlar kaydedilir; iddaa.com üyelerine verilen Kral Oran biraz daha yüksektir.</p>
-    <p class="muted mb-0"><?php if (($iddaa['imported_at'] ?? null) === null): ?>Henüz oran alınmadı. Liglerimizde 36 saat içinde maç varsa sıradaki güncellemede alınır.<?php else: ?>Son okuma <?= e(local_time($iddaa['imported_at'])) ?>. <?= e((string) $iddaa['message']) ?><?php endif; ?></p>
+    <p class="muted mb-0"><?php if (($iddaa['imported_at'] ?? null) === null): ?>Henüz oran alınmadı. İlk okuma, liglerimizde 36 saat içinde maç varsa sıradaki güncellemede yapılır.<?php else: ?>Son okuma <?= e(local_time($iddaa['imported_at'])) ?>. <?= e((string) $iddaa['message']) ?><?php endif; ?></p>
 </section>
 <?php if ($failures !== []): ?>
 <section class="panel mb-4">

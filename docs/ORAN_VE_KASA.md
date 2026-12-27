@@ -3,7 +3,7 @@
 ## Oranlar
 
 - **Elle giriş** (maç sayfası): bahis sitenizin oranı. Değer listesinde öncelik bundadır.
-- **iddaa** (`app/Odds/IddaaBulletin.php`): iddaa.com bülten sayfasının okuduğu açık veri, günde bir kez, Türkiye saatiyle 09.00'dan sonra. Belgeli ve resmi bir API değildir, haber verilmeden değişebilir ya da kapanabilir.
+- **iddaa** (`app/Odds/IddaaBulletin.php`): iddaa.com bülten sayfasının okuduğu açık veri, günde bir kez, Türkiye saatiyle 09.00'dan sonra. Hiç okunmadıysa saat beklenmez. Belgeli ve resmi bir API değildir, haber verilmeden değişebilir ya da kapanabilir.
   - Bir okuma en çok üç istektir. Giriş, çerez veya tarayıcı taklidi yoktur. Hata olursa üç saat, istek reddedilirse (401, 403, 429) 24 saat beklenir.
   - Standart oran (`wodd`) saklanır, Kral Oran (`odd`) saklanmaz. 1.00 olan ve kapalı oyunlar atlanır.
   - Adlar Türkçe olduğu için, aynı ligde ve en çok 3 saat farkla başlayan tek maçta bir takımın adının tutması yeter. Bu maçlar işlem mesajında yazar.

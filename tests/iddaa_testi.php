@@ -78,8 +78,10 @@ $nine = (new DateTimeImmutable('today 09:00', new DateTimeZone('Europe/Istanbul'
 $db->run('UPDATE matches SET kickoff_at = ?', [$at($nine + 6 * 3600)]);
 $records = static fn (): array => array_column($db->rows('SELECT * FROM data_files'), null, 'file_key');
 $due = static fn (int $now): bool => IddaaBulletin::due($db, $records(), $now) !== [];
-check(!$due($nine - 60) && $due($nine + 60), '09.00 öncesi istek yok');
+check($due($nine - 60) && $due($nine + 60), 'ilk okuma saat beklemez');
 $save = static fn (string $column, int $time) => $db->run("REPLACE INTO data_files (file_key, data_source_id, $column) SELECT ?, id, ? FROM data_sources WHERE code = 'iddaa'", [IddaaBulletin::KEY, $at($time)]);
+$save('imported_at', $nine - 8 * 3600);
+check(!$due($nine - 60) && $due($nine + 60), 'sonraki okuma 09.00 beklenir');
 $save('imported_at', $nine + 60);
 check(!$due($nine + 14 * 3600) , 'aynı gün ikinci okuma yok');
 $save('imported_at', $nine - 86400);

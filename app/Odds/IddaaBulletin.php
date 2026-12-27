@@ -5,6 +5,8 @@ namespace App\Odds;
 
 use App\Core\Database;
 use App\Football\FormatError;
+use DateTimeImmutable;
+use DateTimeZone;
 
 /**
  * iddaa.com bülteni. Sayfanın kendisinin okuduğu açık veriden günde bir kez alınır; giriş yapılmaz, engel aşılmaz.
@@ -22,7 +24,7 @@ final class IddaaBulletin
         'E0' => [null, 'İngiltere Premier Lig'], 'SP1' => [129, 'İspanya La Liga'], 'D1' => [45, 'Almanya Bundesliga'],
         'I1' => [143, 'İtalya Serie A'], 'F1' => [381, 'Fransa Ligue 1'], 'NBA' => [138, 'ABD Amerika Basketbol Ligi'],
     ];
-    /** Türkiye saatiyle günün oranı bu saatten sonra alınır. */
+    /** Türkiye saatiyle her gün bu saatten sonra bir kez okunur. Hiç okunmadıysa saat beklenmez. */
     private const HOUR = 9;
     private const HOURS_AHEAD = 36;
     private const RETRY_HOURS = 3;
@@ -34,8 +36,9 @@ final class IddaaBulletin
         $now ??= time();
         $at = static fn (int $time): string => gmdate('Y-m-d H:i:s', $time);
         $record = $records[self::KEY] ?? [];
-        if ((int) local_time($at($now), 'G') < self::HOUR
-            || (isset($record['imported_at']) && local_time($record['imported_at'], 'Y-m-d') === local_time($at($now), 'Y-m-d'))
+        $last = (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone('Europe/Istanbul'))->setTime(self::HOUR, 0);
+        $last = $last->getTimestamp() > $now ? $last->modify('-1 day') : $last;
+        if ((isset($record['imported_at']) && $record['imported_at'] >= $at($last->getTimestamp()))
             || (isset($record['failed_at']) && $record['failed_at'] > $at($now - self::RETRY_HOURS * 3600))
             || (int) $db->value('SELECT COUNT(*) FROM data_sources WHERE code = ? AND is_active = 1', [self::SOURCE]) === 0
             || (int) $db->value('SELECT COUNT(*) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status IN (401, 403, 429) AND r.requested_at > ?', [self::SOURCE, $at($now - 86400)]) > 0) {
