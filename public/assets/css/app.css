@@ -180,6 +180,7 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .odds-form .site{grid-column:span 2}
 .odds-form .btn-main{margin:0}
 .group th{padding-top:1rem;font-weight:650;color:var(--bs-body-color)}
+[data-bs-theme=dark] .group.iddaa th{color:#ffd43b}[data-bs-theme=light] .group.iddaa th{color:#8a5a00}
 .value-table small{display:block;color:var(--muted);white-space:nowrap}
 .value-table small.loss{color:var(--loss)}
 .filters .short{width:7rem}.filters .grow{flex:1 1 280px;min-width:0}
