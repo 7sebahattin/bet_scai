@@ -25,10 +25,20 @@ if ($acik) {
         }
     }
 }
+
+// Sunucudan veri kaynaklarına çıkış var mı? Yalnızca bilgi verir, dağıtımı durdurmaz.
+$kaynaklar = [];
+foreach (['www.thesportsdb.com' => '/api/v1/json/123/eventsnextleague.php?id=4339', 'raw.githubusercontent.com' => '/openfootball/football.json/master/LICENSE.md'] as $alan => $yol) {
+    $c = curl_init('https://' . $alan . $yol);
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 8, CURLOPT_USERAGENT => 'PHP-cURL']);
+    curl_exec($c);
+    $kaynaklar[$alan] = curl_errno($c) === 0 ? 'HTTP ' . curl_getinfo($c, CURLINFO_RESPONSE_CODE) : 'cURL ' . curl_errno($c);
+}
 echo json_encode([
     'ok' => !$acik || ($temizlenen > 0 && $basarisiz === 0),
     'php' => PHP_VERSION,
     'temizlenen' => $temizlenen,
     'basarisiz' => $basarisiz,
+    'kaynaklar' => $kaynaklar,
     'betik_silindi' => !file_exists(__FILE__),
 ]), "\n";
