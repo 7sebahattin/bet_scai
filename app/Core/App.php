@@ -61,7 +61,7 @@ final class App
         if (!Config::exists(dirname(self::$publicPath) . '/bet-ayar.php')) {
             return Response::redirect('/bet-kontrol/kurulum.php');
         }
-        Session::start($request->secure);
+        Session::start($request->secure, $request->path === '/otomatik');
         if ($request->method === 'POST') {
             Csrf::verify($request);
         }

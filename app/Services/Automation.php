@@ -9,12 +9,15 @@ use App\Football\SyncService;
 /** Verilerin kendiliğinden indirilmesi: hosting zamanlayıcısı app/otomatik.php dosyasını, açık sayfalar /otomatik adresini çağırır. */
 final class Automation
 {
+    /** İstek kayıtları bu kadar gün saklanır. */
+    private const LOG_DAYS = 90;
     private const LAST_RUN = 'otomatik_son_calisma';
 
     /** Zamanlayıcı turu. Süre dolunca durur, kalanını sonraki tur alır. @return array{done: int, failed: int, left: int} */
     public static function run(Database $db, SyncService $sync, int $maxSeconds): array
     {
         $db->run('INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)', [self::LAST_RUN, '1', utc_now()]);
+        $db->run('DELETE FROM api_request_logs WHERE requested_at < ? LIMIT 5000', [gmdate('Y-m-d H:i:s', time() - self::LOG_DAYS * 86400)]);
         $end = time() + $maxSeconds;
         $total = ['done' => 0, 'failed' => 0, 'left' => 0];
         do {

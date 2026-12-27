@@ -106,7 +106,7 @@ final class BasketballController
     /** @param callable(string): string $read @return array{string, int} */
     private function filters(callable $read, string $defaultDate): array
     {
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $read('tarih'));
+        $date = preg_match('/^\d{4}-\d\d-\d\d$/D', $read('tarih')) === 1 ? DateTimeImmutable::createFromFormat('!Y-m-d', $read('tarih')) : false;
         $minimum = (int) $read('olasilik');
         return [$date !== false && $date->format('Y-m-d') === $read('tarih') ? $read('tarih') : $defaultDate, in_array($minimum, self::MINIMUMS, true) ? $minimum : 0];
     }

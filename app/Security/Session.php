@@ -13,7 +13,8 @@ final class Session
     /** Kimlik yenilenince eskisi bu kadar daha geçerli kalır; o sırada yolda olan istekler oturumu düşürmez. */
     private const GRACE_SECONDS = 60;
 
-    public static function start(bool $secure): void
+    /** @param bool $background Sayfanın kendiliğinden gönderdiği istek; kullanıcı etkinliği sayılmaz */
+    public static function start(bool $secure, bool $background = false): void
     {
         $directory = APP_ROOT . '/storage/sessions';
         if (is_dir($directory) || @mkdir($directory, 0700, true)) {
@@ -37,7 +38,9 @@ final class Session
             $created = $now;
         }
         $_SESSION['created'] = $created;
-        $_SESSION['seen'] = $now;
+        if (!$background || !isset($_SESSION['seen'])) {
+            $_SESSION['seen'] = $now;
+        }
         if ($now - (int) ($_SESSION['rotated'] ?? $now) > self::ROTATE_SECONDS) {
             $_SESSION['replaced'] ??= $now;
             session_regenerate_id();

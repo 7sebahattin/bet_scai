@@ -80,7 +80,7 @@ final class AnalysisController
     /** @param callable(string): string $read @return array{string, list<string>, string, int} Tarih, ligler, market, en az olasılık */
     private function filters(callable $read, string $defaultDate): array
     {
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $read('tarih'));
+        $date = preg_match('/^\d{4}-\d\d-\d\d$/D', $read('tarih')) === 1 ? DateTimeImmutable::createFromFormat('!Y-m-d', $read('tarih')) : false;
         $minimum = (int) $read('olasilik');
         return [
             $date !== false && $date->format('Y-m-d') === $read('tarih') ? $read('tarih') : $defaultDate,

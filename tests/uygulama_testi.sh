@@ -51,7 +51,7 @@ istek "$a/gunluk-analiz" | grep 'yeterli geçmiş sonuç yok' >/dev/null || hata
 for y in "/gunluk-analiz?tarih=$gun" '/gunluk-analiz?tarih=bozuk&olasilik=9' '/tahminler?durum=sonuclanan&lig=E0'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
-for y in '/basketbol?bolum=siralama' '/gunluk-analiz?spor=basketbol' '/tahminler?spor=basketbol&durum=sonuclanan'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
+for y in '/basketbol?bolum=siralama' '/gunluk-analiz?spor=basketbol' '/gunluk-analiz?tarih=%00' '/gunluk-analiz?spor=basketbol&tarih=%00' '/tahminler?spor=basketbol&durum=sonuclanan'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/basketbol/mac?id=1")" 404 'futbol maçı basketbol sayfasında açılmaz'
 bekle "$(gonder /veri-kaynaklari islem=nba-anahtari anahtar=kisa)" 422 'bozuk NBA anahtarı reddedilir'
 bekle "$(gonder /veri-kaynaklari islem=nba-anahtari anahtar=deneme-anahtari-123456)" 422 'denenemeyen NBA anahtarı kaydedilmez'

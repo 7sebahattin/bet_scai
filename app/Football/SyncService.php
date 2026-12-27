@@ -48,7 +48,7 @@ final class SyncService
         foreach (DataFiles::seasons($current) as $key => $file) {
             $imported = $records[$key]['imported_at'] ?? null;
             // Biten sezon bir kez (bittikten sonra), süren sezon günde bir kez alınır.
-            if ($imported === null || ($file['season'] === $current ? !$this->isToday($imported) : $imported < ($file['season'] + 1) . '-07-01')) {
+            if ($imported === null || ($file['season'] === $current ? !$this->isToday($imported) : local_time($imported, 'Y-m-d') < ($file['season'] + 1) . '-07-01')) {
                 $due[$file['season'] === $current ? 0 : 2][$key] = $file;
             }
         }
@@ -214,7 +214,7 @@ final class SyncService
     /** İstek sınırı dolduysa kaç saniye daha beklenmeli? */
     private function limitWait(string $source): int
     {
-        $last = $this->db->value('SELECT MAX(r.requested_at) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status = 429', [$source]);
+        $last = $this->db->value('SELECT MAX(r.requested_at) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status = 429 AND r.requested_at > ?', [$source, gmdate('Y-m-d H:i:s', time() - self::LIMIT_WAIT)]);
         return $last === null ? 0 : max(0, strtotime($last . ' UTC') + self::LIMIT_WAIT - time());
     }
 
