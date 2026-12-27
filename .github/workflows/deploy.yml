@@ -47,6 +47,7 @@ jobs:
         run: |
           tests/kurulum_testi.sh
           php tests/goc_testi.php
+          php tests/futbol_testi.php
           tests/uygulama_testi.sh
 
   sertifika:

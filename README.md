@@ -2,8 +2,9 @@
 
 Tek kullanıcılı futbol ve basketbol analiz paneli. PHP 8.5, MySQL / MariaDB, ücretsiz veri kaynakları.
 
-Durum: **Faz 1** tamam (altyapı, giriş, dashboard, veritabanı tabloları). Sırada Faz 2: futbol veri motoru.
+Durum: **Faz 2** tamam (futbol programı, sonuçları, istatistikleri ve oranları). Sırada Faz 3: futbol tahminleri.
 
+- [Futbol verileri](docs/FUTBOL_VERILERI.md)
 - [Yayınlama ve ilk kurulum](docs/FAZ0_KURULUM.md)
 - [Mimari ve veri kaynakları](docs/MIMARI.md)
 - [veritabanı şeması](docs/VERITABANI_SEMASI.md)
@@ -23,6 +24,6 @@ Varsayılan dala giden her değişiklik testlerden sonra otomatik yayınlanır. 
 
 ## Testler
 
-`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `uygulama_testi.sh`.
+`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `futbol_testi.php`, `uygulama_testi.sh`.
 
 3B ikonlar: Microsoft Fluent Emoji (MIT). Yazı tipi: Archivo (SIL OFL). Arayüz: Bootstrap 5 (MIT). Lisans metinleri dosyaların yanındadır.

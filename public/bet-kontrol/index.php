@@ -62,9 +62,9 @@ if ($baglantiTesti && function_exists('curl_multi_init')) {
         'API-Football' => 'https://v3.football.api-sports.io/',
         'API-Basketball' => 'https://v1.basketball.api-sports.io/',
         'football-data.co.uk' => 'https://football-data.co.uk/',
+        'openfootball (GitHub)' => 'https://raw.githubusercontent.com/openfootball/football.json/master/LICENSE.md',
         'balldontlie (NBA)' => 'https://api.balldontlie.io/',
         'The Odds API' => 'https://api.the-odds-api.com/',
-        'stats.nba.com' => 'https://stats.nba.com/',
     ];
     $coklu = curl_multi_init();
     $istekler = [];

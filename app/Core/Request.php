@@ -5,13 +5,15 @@ namespace App\Core;
 
 final class Request
 {
-    /** @param array<string, mixed> $post */
+    /** @param array<string, mixed> $post @param array<string, mixed> $query */
     private function __construct(
         public readonly string $method,
         public readonly string $path,
         public readonly bool $secure,
         public readonly string $ip,
         private readonly array $post,
+        private readonly array $query,
+        private readonly bool $json,
     ) {
     }
 
@@ -26,6 +28,8 @@ final class Request
             ($https !== '' && $https !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https',
             (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
             $_POST,
+            $_GET,
+            str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json'),
         );
     }
 
@@ -33,5 +37,28 @@ final class Request
     {
         $value = $this->post[$key] ?? '';
         return is_string($value) ? $value : '';
+    }
+
+    public function query(string $key): string
+    {
+        $value = $this->query[$key] ?? '';
+        return is_string($value) ? $value : '';
+    }
+
+    public function wantsJson(): bool
+    {
+        return $this->json;
+    }
+
+    /** Yüklenen dosyanın içeriği; dosya gelmediyse veya sınırı aşıyorsa null. */
+    public function upload(string $key, int $maxBytes): ?string
+    {
+        $file = $_FILES[$key] ?? null;
+        if (!is_array($file) || ($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null)
+            || !is_uploaded_file($file['tmp_name']) || filesize($file['tmp_name']) > $maxBytes) {
+            return null;
+        }
+        $content = file_get_contents($file['tmp_name']);
+        return $content === false ? null : $content;
     }
 }

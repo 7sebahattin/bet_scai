@@ -5,9 +5,11 @@ namespace App\Core;
 
 use App\Controllers\AuthController;
 use App\Controllers\DashboardController;
+use App\Controllers\FootballController;
 use App\Controllers\SectionController;
 use App\Controllers\SettingsController;
 use App\Controllers\SetupController;
+use App\Controllers\SourcesController;
 use App\Controllers\UpdateController;
 use App\Security\Auth;
 use App\Security\Csrf;
@@ -89,11 +91,23 @@ final class App
         if ($request->path === '/ayarlar') {
             return (new SettingsController())->handle($request);
         }
+        if ($request->path === '/veri-kaynaklari') {
+            return (new SourcesController())->handle($request);
+        }
         if ($request->method !== 'GET') {
             throw new HttpException(405, 'Bu işlem bu sayfada yapılamaz.');
         }
         if ($request->path === '/') {
             return (new DashboardController())->index();
+        }
+        if ($request->path === '/futbol') {
+            return (new FootballController())->league($request);
+        }
+        if ($request->path === '/futbol/takim') {
+            return (new FootballController())->team($request);
+        }
+        if ($request->path === '/futbol/mac') {
+            return (new FootballController())->match($request);
         }
         if (isset(Navigation::PLANNED[$request->path])) {
             return (new SectionController())->show($request->path);

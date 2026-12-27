@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Football;
+
+/** Tek bir dosyayı HTTPS ile indirir. Engel aşmaya çalışmaz, tekrar denemez. */
+class Downloader
+{
+    private const MAX_BYTES = 6_000_000;
+
+    public function get(string $url): string
+    {
+        $body = '';
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_PROTOCOLS_STR => 'https',
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT => 18,
+            CURLOPT_ENCODING => '',
+            CURLOPT_USERAGENT => 'PHP-cURL',
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
+                $body .= $chunk;
+                return strlen($body) > self::MAX_BYTES ? 0 : strlen($chunk);
+            },
+        ]);
+        $ok = curl_exec($curl);
+        $error = curl_errno($curl);
+        $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+
+        if ($ok === false) {
+            throw new DownloadError($error === CURLE_OPERATION_TIMEDOUT ? 'Kaynak zamanında yanıt vermedi.' : 'Kaynağa bağlanılamadı.', 'CURL_' . $error, $status);
+        }
+        if ($status === 404) {
+            throw new DownloadError('Dosya kaynakta henüz yok.', 'HTTP_404', 404);
+        }
+        if ($status !== 200) {
+            throw new DownloadError("Kaynak isteği kabul etmedi (HTTP $status).", 'HTTP_' . $status, $status, in_array($status, [401, 403, 429], true));
+        }
+        return $body;
+    }
+}

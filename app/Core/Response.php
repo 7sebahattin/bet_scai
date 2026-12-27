@@ -15,6 +15,12 @@ final class Response
         return new self($body, $status, ['Content-Type' => 'text/html; charset=utf-8']);
     }
 
+    /** @param array<string, mixed> $data */
+    public static function json(array $data): self
+    {
+        return new self(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 200, ['Content-Type' => 'application/json; charset=utf-8']);
+    }
+
     public static function redirect(string $path): self
     {
         return new self('', 303, ['Location' => $path]);
