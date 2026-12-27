@@ -11,7 +11,11 @@ final class OddsImporter
     private const HOURS_APART = 36;
     /** Takımı ayırt etmeyen sözcükler */
     private const COMMON = ['fc', 'afc', 'cf', 'ac', 'as', 'sc', 'sv', 'us', 'ss', 'ssc', 'rc', 'rcd', 'ca', 'cd', 'ud', 'vfl', 'vfb', 'tsg', 'fsv', 'fsc', 'bc', 'cfc', 'aj', 'es', 'ogc', 'osc', 'hsc', 'sco', 'acf', 'club', 'calcio', 'de', 'and'];
-    private const LETTERS = ['á' => 'a', 'à' => 'a', 'ã' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'í' => 'i', 'î' => 'i', 'ó' => 'o', 'ô' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n', 'ß' => 'ss'];
+    private const LETTERS = ['á' => 'a', 'à' => 'a', 'ã' => 'a', 'â' => 'a', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'í' => 'i', 'î' => 'i', 'ó' => 'o', 'ô' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n', 'ß' => 'ss', 'ı' => 'i', 'ş' => 's', 'ğ' => 'g', "\u{0307}" => ''];
+    /** Türkçe bültendeki kısa ya da çevrilmiş adlar */
+    private const TURKISH = ['paris sg' => 'paris saint germain', 'marsilya' => 'marseille', 'munih' => 'munchen'];
+    /** Tek takımdan tanınan maçın saati en çok bu kadar farklı olabilir. */
+    private const CLOSE_HOURS = 3;
 
     /** @var array<int, list<list<string>>> Takım => bilinen adlarının sözcükleri */
     private array $names = [];
@@ -20,32 +24,47 @@ final class OddsImporter
     {
     }
 
-    /** @param list<array<string, mixed>> $events OddsReader::events() */
-    public function import(array $events, string $league): string
+    /**
+     * @param list<array<string, mixed>> $events OddsReader::events() ya da IddaaBulletin::events() içindeki bir lig
+     * @param bool $oneTeam Adlar başka dildeyse: aynı ligde, aynı saatte tek takımın tutması yeter, çünkü bir takım o saatte tek maç oynar.
+     */
+    public function import(array $events, string $league, string $source = OddsFiles::SOURCE, bool $oneTeam = false): string
     {
-        $matches = $this->db->rows("SELECT m.id, m.home_team_id, m.away_team_id, COALESCE(m.kickoff_at, CONCAT(m.match_date, ' 15:00:00')) AS start FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id
+        $matches = $this->db->rows("SELECT m.id, m.home_team_id, m.away_team_id, m.kickoff_at, COALESCE(m.kickoff_at, CONCAT(m.match_date, ' 15:00:00')) AS start FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id
             WHERE l.code = ? AND m.status = 'scheduled' AND m.match_date > ?", [$league, gmdate('Y-m-d', time() - 3 * 86400)]);
         $saved = 0;
-        $missing = [];
+        $missing = $partial = [];
         foreach ($events as $event) {
             if ($event['start'] <= time() || $event['quotes'] === []) {
                 continue; // Maç başladıktan sonraki oran kullanılmaz.
             }
-            $found = array_values(array_filter($matches, fn (array $m): bool => abs(strtotime($m['start'] . ' UTC') - $event['start']) < self::HOURS_APART * 3600
-                && $this->isTeam((int) $m['home_team_id'], $event['home']) && $this->isTeam((int) $m['away_team_id'], $event['away'])));
+            $found = array_values(array_filter($matches, fn (array $m): bool => $this->score($m, $event) === 2));
+            if ($found === [] && $oneTeam) {
+                $found = array_values(array_filter($matches, fn (array $m): bool => $m['kickoff_at'] !== null && abs(strtotime($m['kickoff_at'] . ' UTC') - $event['start']) <= self::CLOSE_HOURS * 3600 && $this->score($m, $event) === 1));
+                if (count($found) === 1) {
+                    $partial[] = $event['home'] . ' - ' . $event['away'];
+                }
+            }
             if (count($found) !== 1) {
                 $missing[] = $event['home'] . ' - ' . $event['away'];
                 continue;
             }
-            $this->db->transaction(function () use ($event, $found): void {
+            $this->db->transaction(function () use ($event, $found, $source): void {
                 foreach ($event['quotes'] as $quote) {
-                    (new OddsBook($this->db))->save((int) $found[0]['id'], $quote['bookmaker'], $quote['market'], $quote['line'], $quote['odds'], OddsFiles::SOURCE);
+                    (new OddsBook($this->db))->save((int) $found[0]['id'], $quote['bookmaker'], $quote['market'], $quote['line'], $quote['odds'], $source);
                 }
                 (new OddsBook($this->db))->attach((int) $found[0]['id']);
             });
             $saved++;
         }
-        return "$saved maçın oranı kaydedildi." . ($missing === [] ? '' : ' Eşleşmeyen: ' . implode(', ', $missing) . '.');
+        return "$saved maçın oranı kaydedildi." . ($missing === [] ? '' : ' Eşleşmeyen: ' . implode(', ', $missing) . '.') . ($partial === [] ? '' : ' Tek takımdan tanınan: ' . implode(', ', $partial) . '.');
+    }
+
+    /** Tarihi uyan maçta kaç takımın adı tutuyor? @param array<string, mixed> $match @param array<string, mixed> $event */
+    private function score(array $match, array $event): int
+    {
+        return abs(strtotime($match['start'] . ' UTC') - $event['start']) >= self::HOURS_APART * 3600 ? 0
+            : (int) $this->isTeam((int) $match['home_team_id'], $event['home']) + (int) $this->isTeam((int) $match['away_team_id'], $event['away']);
     }
 
     /** Adlardan biri ötekinin bütün ayırt edici sözcüklerini içeriyorsa aynı takımdır. Rakip ve tarih de tuttuğu için karışmaz. */
@@ -59,7 +78,7 @@ final class OddsImporter
     /** @return list<string> */
     private static function words(string $name): array
     {
-        $plain = str_replace('los angeles', 'la', strtr(mb_strtolower($name), self::LETTERS));
+        $plain = strtr(str_replace('los angeles', 'la', strtr(mb_strtolower($name), self::LETTERS)), self::TURKISH);
         return array_values(array_filter(preg_split('/[^a-z0-9]+/', $plain) ?: [], static fn (string $w): bool => $w !== '' && (!ctype_digit($w) || $w === '76') && !in_array($w, self::COMMON, true)));
     }
 }

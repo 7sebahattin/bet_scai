@@ -14,12 +14,13 @@ final class ValueService
     }
 
     /**
-     * Elle girilen oran varsa o, yoksa piyasa ortalaması kullanılır.
+     * Elle girilen oran varsa o, yoksa iddaa, o da yoksa piyasa ortalaması kullanılır.
      *
      * @param array{spor: string, en_az: ?float, en_cok: ?float, olasilik: int, deger: int} $filters
+     * @param bool $local iddaa oranı kullanılsın mı? Sanal kasa modeli piyasa oranıyla sınar.
      * @return array{rows: list<array<string, mixed>>, matches: int, priced: int} Değeri yüksekten düşüğe
      */
-    public function find(array $filters): array
+    public function find(array $filters, bool $local = true): array
     {
         $predictions = ($filters['spor'] !== 'basketbol' ? (new PredictionService($this->db))->upcoming() : []) + ($filters['spor'] !== 'futbol' ? (new BasketballService($this->db))->upcoming() : []);
         $odds = (new OddsBook($this->db))->read($predictions);
@@ -27,8 +28,9 @@ final class ValueService
         foreach ($odds as $id => $groups) {
             $football = isset($predictions[$id]['p_home']);
             foreach ($groups as $group) {
-                $manual = array_any($groups, static fn (array $g): bool => $g['is_manual'] && $g['market'] === $group['market'] && ($g['line'] === 0.0) === ($group['line'] === 0.0));
-                if ($manual ? !$group['is_manual'] : $group['code'] !== 'AVG') {
+                $rank = static fn (array $g): int => match (true) { $g['is_manual'] => 3, $g['code'] === 'iddaa' => $local ? 2 : 0, $g['code'] === 'AVG' => 1, default => 0 };
+                $same = array_filter($groups, static fn (array $g): bool => $g['market'] === $group['market'] && ($g['line'] === 0.0) === ($group['line'] === 0.0));
+                if ($rank($group) === 0 || $rank($group) < max(array_map($rank, $same))) {
                     continue;
                 }
                 foreach ($group['options'] as $side => $o) {

@@ -116,7 +116,7 @@ $due = $nba($sync->due());
 $files = NbaFiles::season(2024);
 check(count($due) === count($files) * 4 && end($files)['to'] === '2025-06-30', 'dört sezonun bütün günleri sırada');
 $db->run('UPDATE data_files SET imported_at = NULL');
-$db->run("UPDATE data_sources SET is_active = 1");
+$db->run("UPDATE data_sources SET is_active = (code <> 'iddaa')");
 foreach (array_diff_key($sync->due(), $due) as $key => $f) { // Futbol dosyaları alınmış sayılsın.
     $db->run('INSERT INTO data_files (file_key, data_source_id, imported_at) SELECT ?, id, ? FROM data_sources WHERE code = ?', [$key, utc_now(), $f['source']]);
 }

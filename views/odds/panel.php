@@ -24,14 +24,14 @@ $input = static fn (string $name, string $label): string => '<div><label for="' 
                 <td><?= e(OddsBook::label($code, $side, $o['line'], $match['home'], $match['away'])) ?></td><td data-label="Oran" class="num"><strong><?= number($o['odds']) ?></strong></td>
                 <td data-label="Piyasa" class="num"><?= $percent($o['market']) ?></td><td data-label="Model" class="num"><?= $percent($o['p']) ?></td>
                 <td data-label="Değer" class="num <?= $tone($o['ev']) ?>"><?= $signed($o['ev']) ?></td><td data-label="Temkinli değer" class="num <?= $tone($o['safe_ev']) ?>"><?= $signed($o['safe_ev']) ?></td>
-                <?php if ($open): ?><td class="act"><a href="/bahisler/ekle?<?= e(http_build_query(['mac' => $match['id'], 'secim' => "$code:$side", 'cizgi' => str_replace('.', ',', (string) $o['line'])] + ($group['is_manual'] ? ['oran' => str_replace('.', ',', (string) $o['odds']), 'site' => $group['code'] === 'manual' ? '' : $group['bookmaker']] : []))) ?>">Bahis kaydet</a></td><?php endif; ?>
+                <?php if ($open): ?><td class="act"><a href="/bahisler/ekle?<?= e(http_build_query(['mac' => $match['id'], 'secim' => "$code:$side", 'cizgi' => str_replace('.', ',', (string) $o['line'])] + ($group['is_manual'] || $group['code'] === 'iddaa' ? ['oran' => str_replace('.', ',', (string) $o['odds']), 'site' => $group['code'] === 'manual' ? '' : $group['bookmaker']] : []))) ?>">Bahis kaydet</a></td><?php endif; ?>
             </tr><?php endforeach; ?>
         </tbody>
         <?php endforeach; ?>
     </table></div>
     <?php endforeach; ?>
     <p class="muted mt-3"><strong>Değer</strong>, model haklıysa 100 liralık bahsin uzun vadede ortalama getirisidir. <strong>Temkinli değer</strong> modelle piyasanın ortasını alır; ikisi de artıda değilse seçenek değerli sayılmaz. %10'dan büyük değer çoğu zaman modelin bilmediği bir haberi (sakatlık, kadro) gösterir.</p>
-    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">Pinnacle ve piyasa ortalaması karşılaştırma içindir. Kendi sitenizdeki oran farklı olabilir, onu aşağıya yazın.</p><?php endif; ?>
+    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">Pinnacle ve piyasa ortalaması karşılaştırma içindir. iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa onu aşağıya yazın.</p><?php endif; ?>
     <?php endif; ?>
     <?php if ($prediction === null && $odds !== []): ?><p class="muted">Değer hesabı için önce maçı analiz edin.</p><?php endif; ?>
     <?php if ($open): ?>

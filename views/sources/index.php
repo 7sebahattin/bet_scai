@@ -44,6 +44,11 @@
     <?php $source = 'odds_api'; require __DIR__ . '/key_form.php'; ?>
     <?php if ($hasOddsKey): ?></details><?php endif; ?>
 </section>
+<section class="panel mb-4">
+    <h2><?= icon('bahisler', 44) ?>iddaa oranları</h2>
+    <p>iddaa.com bülteni her gün saat 09.00'dan sonra bir kez okunur. Anahtar gerekmez. Standart oranlar kaydedilir; iddaa.com üyelerine verilen Kral Oran biraz daha yüksektir.</p>
+    <p class="muted mb-0"><?php if (($iddaa['imported_at'] ?? null) === null): ?>Henüz oran alınmadı. Liglerimizde 36 saat içinde maç varsa sıradaki güncellemede alınır.<?php else: ?>Son okuma <?= e(local_time($iddaa['imported_at'])) ?>. <?= e((string) $iddaa['message']) ?><?php endif; ?></p>
+</section>
 <?php if ($failures !== []): ?>
 <section class="panel mb-4">
     <h2>Alınamayanlar</h2>
@@ -77,7 +82,8 @@
             <div><dt>NBA</dt><dd><a href="https://www.balldontlie.io/" rel="noreferrer">balldontlie</a></dd></div>
             <div><dt>Geçmiş sezonlar ve program</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a></dd></div>
             <div><dt>Karşılaştırma oranları</dt><dd><a href="https://the-odds-api.com/" rel="noreferrer">The Odds API</a></dd></div>
+            <div><dt>iddaa oranları</dt><dd><a href="https://www.iddaa.com/program/futbol" rel="noreferrer">iddaa.com</a></dd></div>
         </dl>
-        <p class="muted mb-0">Hepsi ücretsiz kullanılır. NBA ve oranlar için kendi ücretsiz anahtarınız gerekir.</p>
+        <p class="muted mb-0">Hepsi ücretsiz kullanılır. NBA ve karşılaştırma oranları için kendi ücretsiz anahtarınız gerekir.</p>
     </section></div>
 </div>

@@ -93,6 +93,7 @@ check($football->teamStats((int) $table[0]['id'], $seasonId, "$y-12-21")['all'][
 // İndirme kuralları
 wipe($db);
 (new Migrator($db, __DIR__ . '/../database/migrations'))->migrate();
+$db->run("UPDATE data_sources SET is_active = 0 WHERE code = 'iddaa'"); // Kendi testi var
 $fake = new class () extends Downloader {
     /** @var list<string> */
     public array $urls = [];

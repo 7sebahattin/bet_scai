@@ -61,6 +61,7 @@ jobs:
           php tests/yedek_testi.php
           php tests/sanal_kasa_testi.php
           php tests/skor_testi.php
+          php tests/iddaa_testi.php
           tests/uygulama_testi.sh
 
       - name: Dağıtım betiği testi

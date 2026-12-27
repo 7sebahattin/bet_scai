@@ -33,6 +33,6 @@ Yayında yalnızca değişen dosyalar yüklenir, depodan silinenler sunucudan da
 
 ## Testler
 
-`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `guvenlik_testi.php`, `futbol_testi.php`, `tahmin_testi.php`, `basketbol_testi.php`, `oran_kasa_testi.php`, `performans_testi.php`, `yedek_testi.php`, `sanal_kasa_testi.php`, `skor_testi.php`, `uygulama_testi.sh`. `dagitim_testi.sh` veritabanı istemez, `lftp` ister.
+`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `guvenlik_testi.php`, `futbol_testi.php`, `tahmin_testi.php`, `basketbol_testi.php`, `oran_kasa_testi.php`, `performans_testi.php`, `yedek_testi.php`, `sanal_kasa_testi.php`, `skor_testi.php`, `iddaa_testi.php`, `uygulama_testi.sh`. `dagitim_testi.sh` veritabanı istemez, `lftp` ister.
 
 3B ikonlar: Microsoft Fluent Emoji (MIT). Yazı tipi: Archivo (SIL OFL). Arayüz: Bootstrap 5 (MIT). Lisans metinleri dosyaların yanındadır.

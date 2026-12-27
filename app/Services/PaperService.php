@@ -72,7 +72,7 @@ final class PaperService
         $near = static fn (array $m): bool => $m['kickoff_at'] !== null && $m['kickoff_at'] > $now && $m['kickoff_at'] <= $until;
         $predictions = (new PredictionService($this->db))->upcoming() + (new BasketballService($this->db))->upcoming();
         $best = $priced = [];
-        foreach ((new ValueService($this->db))->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100])['rows'] as $r) {
+        foreach ((new ValueService($this->db))->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100], false)['rows'] as $r) {
             if (!$near($r) || $r['captured_at'] < $fresh) {
                 continue;
             }

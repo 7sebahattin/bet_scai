@@ -9,6 +9,7 @@ use App\Basketball\NbaReader;
 use App\Core\ApiKeys;
 use App\Core\Database;
 use App\Core\Logger;
+use App\Odds\IddaaBulletin;
 use App\Odds\OddsFiles;
 use App\Odds\OddsImporter;
 use App\Odds\OddsReader;
@@ -71,7 +72,7 @@ final class SyncService
         foreach ($this->nbaFiles($current, $records) as $order => $files) {
             $due[$order] = ($due[$order] ?? []) + $files;
         }
-        if (($odds = OddsFiles::due($this->db, $records)) !== []) {
+        if (($odds = OddsFiles::due($this->db, $records) + IddaaBulletin::due($this->db, $records)) !== []) {
             $due[1] = ($due[1] ?? []) + $odds;
         }
         ksort($due);
@@ -175,6 +176,26 @@ final class SyncService
         return (new NbaImporter($this->db))->import($games, $file['season']);
     }
 
+    /** Lig listesi ve maçı olan sporların bülteni: günde en çok üç istek. @param array<string, mixed> $file */
+    private function importIddaa(int $sourceId, string $baseUrl, array $file): string
+    {
+        $get = fn (string $path): string => $this->download($sourceId, IddaaBulletin::SOURCE, $baseUrl . $path, $path);
+        $competitions = IddaaBulletin::competitions($get(IddaaBulletin::COMPETITIONS));
+        $events = [];
+        foreach (['football' => array_diff($file['leagues'], ['NBA']), 'basketball' => array_intersect($file['leagues'], ['NBA'])] as $sport => $leagues) {
+            if ($leagues !== []) {
+                $events += IddaaBulletin::events($get(IddaaBulletin::EVENTS[$sport]), $competitions, $sport === 'football');
+            }
+        }
+        $parts = [];
+        foreach ($events as $league => $list) {
+            $parts[] = "$league: " . (new OddsImporter($this->db))->import($list, $league, IddaaBulletin::SOURCE, true);
+        }
+        // Yarına kadar maçı olan lig bültende yoksa adı değişmiş olabilir; sessiz kalmasın.
+        $absent = array_diff(IddaaBulletin::leagues($this->db, time(), 12), array_keys($events));
+        return trim(($absent === [] ? '' : 'Bültende bulunamayan lig: ' . implode(', ', $absent) . '. ') . implode(' ', $parts)) ?: 'Bültende liglerimizden maç yok.';
+    }
+
     /** @return list<array<string, mixed>> Bitmemiş maçı olan haftalar */
     private function openRounds(): array
     {
@@ -234,6 +255,7 @@ final class SyncService
             $message = match ($file['source']) {
                 NbaFiles::SOURCE => $this->importNba((int) $source['id'], $source['base_url'], $file),
                 OddsFiles::SOURCE => (new OddsImporter($this->db))->import(OddsReader::events($this->download((int) $source['id'], OddsFiles::SOURCE, $source['base_url'] . $file['path'], $file['path'], ['x-api-key: ' . ApiKeys::get(OddsFiles::SOURCE)]), $file['league'] !== 'NBA'), $file['league']),
+                IddaaBulletin::SOURCE => $this->importIddaa((int) $source['id'], $source['base_url'], $file),
                 default => $this->importFootball((int) $source['id'], $source['base_url'], $file),
             };
             $message = mb_substr($message, 0, 255);

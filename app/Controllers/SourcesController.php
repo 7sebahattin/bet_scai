@@ -13,6 +13,7 @@ use App\Core\View;
 use App\Football\DataFiles;
 use App\Football\SyncService;
 use App\Football\TeamDirectory;
+use App\Odds\IddaaBulletin;
 use App\Odds\OddsFiles;
 use App\Security\Session;
 use App\Services\Automation;
@@ -103,6 +104,7 @@ final class SourcesController
             'hasNbaKey' => ApiKeys::get(NbaFiles::SOURCE) !== null,
             'hasOddsKey' => ApiKeys::get(OddsFiles::SOURCE) !== null, 'credits' => OddsFiles::remaining($db),
             'lastOdds' => $db->value("SELECT MAX(o.captured_at) FROM odds_snapshots o JOIN data_sources d ON d.id = o.data_source_id WHERE d.code = 'odds_api'") ?: null,
+            'iddaa' => $db->row("SELECT imported_at, message FROM data_files WHERE file_key = ?", [IddaaBulletin::KEY]) ?: null,
             'lastRun' => Automation::lastRun($db),
             'command' => Automation::command(),
             'lastUpdate' => $db->value('SELECT MAX(imported_at) FROM data_files'),
