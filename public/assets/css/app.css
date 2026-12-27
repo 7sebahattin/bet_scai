@@ -180,7 +180,8 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .odds-form .site{grid-column:span 2}
 .odds-form .btn-main{margin:0}
 .group th{padding-top:1rem;font-weight:650;color:var(--bs-body-color)}
-[data-bs-theme=dark] .group.iddaa th{color:#ffd43b}[data-bs-theme=light] .group.iddaa th{color:#8a5a00}
+[data-bs-theme=dark] .iddaa{--tone:#3d3a2c;--tone-head:#5c4d12;--tone-text:#ffd43b}[data-bs-theme=light] .iddaa{--tone:#fff6d6;--tone-head:#ffe08a;--tone-text:#5c3d00}
+.iddaa tr>*{background:var(--tone);border-color:var(--tone-head)}.iddaa .group th{background:var(--tone-head);color:var(--tone-text);padding-top:.6rem}.iddaa tr>:first-child{box-shadow:inset 4px 0 0 #ffc61a}
 .value-table small{display:block;color:var(--muted);white-space:nowrap}
 .value-table small.loss{color:var(--loss)}
 .filters .short{width:7rem}.filters .grow{flex:1 1 280px;min-width:0}
@@ -202,6 +203,7 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .value-table td,.value-table th{border:0;padding:0}
 .value-table td:not([data-label]),.value-table th{grid-column:1/-1}
 .value-table .num{text-align:left}
+.iddaa tr{background:var(--tone);border-color:var(--tone-head);padding:.8rem;box-shadow:inset 4px 0 0 #ffc61a}.iddaa tr.group{background:var(--tone-head)}.iddaa .group th{padding:0}.iddaa tr>*,.iddaa tr>:first-child{background:none;box-shadow:none}.iddaa .group th{background:none}
 .value-table small{white-space:normal}
 .value-table .act{text-align:left}
 .value-table td[data-label]::before{content:attr(data-label);display:block;font-size:.85rem;color:var(--muted);font-weight:400}

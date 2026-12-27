@@ -20,8 +20,8 @@ $sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması 
     <div class="table-responsive"><table class="table value-table">
         <thead><tr><th>Seçenek</th><th class="num">Oran</th><th class="num">Piyasa</th><th class="num">Model</th><th class="num">Değer</th><th class="num">Temkinli değer</th><?= $open ? '<th><span class="visually-hidden">İşlem</span></th>' : '' ?></tr></thead>
         <?php foreach ($groups as $group): ?>
-        <tbody>
-            <tr class="group<?= $group['code'] === 'iddaa' ? ' iddaa' : '' ?>"><th colspan="7" scope="rowgroup"><?= e($sources[$group['code']] ?? $group['bookmaker'] . ' (sizin yazdığınız)') ?>, <?= e(local_time($group['captured_at'], 'd.m H:i')) ?><?= $group['margin'] === null ? '' : ', marj %' . number($group['margin'] * 100, 1) ?></th></tr>
+        <tbody<?= $group['code'] === 'iddaa' ? ' class="iddaa"' : '' ?>>
+            <tr class="group"><th colspan="7" scope="rowgroup"><?= e($sources[$group['code']] ?? $group['bookmaker'] . ' (sizin yazdığınız)') ?>, <?= e(local_time($group['captured_at'], 'd.m H:i')) ?><?= $group['margin'] === null ? '' : ', marj %' . number($group['margin'] * 100, 1) ?></th></tr>
             <?php foreach ($group['options'] as $side => $o): ?><tr>
                 <td><?= e(OddsBook::label($code, $side, $o['line'], $match['home'], $match['away'])) ?></td><td data-label="Oran" class="num"><strong><?= number($o['odds']) ?></strong></td>
                 <td data-label="Piyasa" class="num"><?= $percent($o['market']) ?></td><td data-label="Model" class="num"><?= $percent($o['p']) ?></td>
