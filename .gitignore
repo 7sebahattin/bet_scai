@@ -17,3 +17,4 @@ storage/**/*
 Thumbs.db
 .idea/
 .vscode/
+.claude/worktrees/
