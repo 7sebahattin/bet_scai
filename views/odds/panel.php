@@ -12,7 +12,7 @@ $sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması 
 ?>
 <section class="panel mb-4" id="oranlar">
     <h2><?= icon('bahisler', 44) ?>Oranlar ve değer</h2>
-    <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maç için kayıtlı oran yok. Bahis sitenizdeki oranı aşağıya yazın.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
+    <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maçın iddaa oranı henüz yok. Maç bültene girince 09.00\'dan sonraki günlük okumada eklenir.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
     <?php else: ?>
     <?php if ($open && !array_any($odds, static fn (array $g): bool => $g['code'] === 'iddaa')): ?><div class="alert alert-warning"><strong>Bu maçın iddaa oranı henüz yok.</strong> Aşağıdaki yabancı oranlar yalnızca kıyas içindir. iddaa oranı, maç bültene girince 09.00'dan sonraki günlük okumada eklenir.</div><?php endif; ?>
     <?php foreach ($titles as $code => $title): $groups = array_filter($odds, static fn (array $g): bool => $g['market'] === $code); if ($groups === []) { continue; } ?>
@@ -33,11 +33,11 @@ $sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması 
     </table></div>
     <?php endforeach; ?>
     <p class="muted mt-3"><strong>Değer</strong>, model haklıysa 100 liralık bahsin uzun vadede ortalama getirisidir. <strong>Temkinli değer</strong> modelle piyasanın ortasını alır; ikisi de artıda değilse seçenek değerli sayılmaz. %10'dan büyük değer çoğu zaman modelin bilmediği bir haberi (sakatlık, kadro) gösterir.</p>
-    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa onu aşağıya yazın.</p><?php endif; ?>
+    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa elle girebilirsiniz.</p><?php endif; ?>
     <?php endif; ?>
     <?php if ($prediction === null && $odds !== []): ?><p class="muted">Değer hesabı için önce maçı analiz edin.</p><?php endif; ?>
     <?php if ($open): ?>
-    <h3>Sitenizdeki oranı girin</h3>
+    <details class="mt-3"><summary>Oranı elle gir</summary>
     <form method="post" action="/oranlar" class="odds-form"><?= csrf_field() ?><input type="hidden" name="mac" value="<?= (int) $match['id'] ?>">
         <?php if ($football): ?>
             <?= $input('oran_1x2_home', 'MS 1') . $input('oran_1x2_draw', 'MS X') . $input('oran_1x2_away', 'MS 2') . $input('oran_total_over', '2.5 Üst') . $input('oran_total_under', '2.5 Alt') ?>
@@ -50,6 +50,6 @@ $sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması 
         <button class="btn btn-main">Oranları kaydet</button>
         <datalist id="siteler"><?php foreach ($sites as $site): ?><option value="<?= e($site) ?>"><?php endforeach; ?></datalist>
     </form>
-    <p class="muted small mt-2 mb-0">Bilmediğiniz kutuyu boş bırakabilirsiniz. Marj için bir marketin bütün oranları gerekir.</p>
+    <p class="muted small mt-2 mb-0">Bilmediğiniz kutuyu boş bırakabilirsiniz. Marj için bir marketin bütün oranları gerekir. Yazdığınız oran iddaa oranının önüne geçer.</p></details>
     <?php endif; ?>
 </section>
