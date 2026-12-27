@@ -8,7 +8,8 @@
   - Standart oran (`wodd`) saklanır, Kral Oran (`odd`) saklanmaz. 1.00 olan ve kapalı oyunlar atlanır.
   - Adlar Türkçe olduğu için, aynı ligde ve en çok 3 saat farkla başlayan tek maçta bir takımın adının tutması yeter. Bu maçlar işlem mesajında yazar.
   - 27.12.2026 bülteninde marj ortalaması standart oranda yaklaşık %25, Kral Oran'da %22 idi.
-  - Değer listesinde sıra: elle girilen, iddaa, piyasa ortalaması. Sanal kasa piyasa oranıyla oynamayı sürdürür.
+  - Değer listesi, tahmine yazılan oran ve sanal kasa: elle girilen oran, yoksa iddaa. Piyasa ortalaması yalnızca kıyastır. (28.12.2026'dan önceki tahminlerde piyasa ortalaması yazılı olabilir.)
+  - "iddaa piyasanın üstünde" listesi: aynı seçenek ve çizgide iddaa oranı piyasa ortalamasından yüksekse; iki oran da en çok 24 saatlik. Piyasaya göre değer = iddaa oranı x marjsız piyasa olasılığı - 1.
   - Kapatmak için: `UPDATE data_sources SET is_active = 0 WHERE code = 'iddaa'`.
 - **The Odds API** (isteğe bağlı, ücretsiz plan ayda 500 kredi): Pinnacle ve piyasa ortalaması saklanır, tek tek şirketler saklanmaz. Borsalar ve en az üç şirketin vermediği çizgiler ortalamaya girmez.
 - Maçına 24 saatten az kalan lig sorulur, 8 saatte bir yenilenir. Futbol 2, NBA 3 kredi harcar. Kalan kredi ayın kalan günlerine bölünür; günlük pay dolunca o gün istek gitmez. Ücretli plana geçiş yoktur.
@@ -22,7 +23,7 @@
 - Piyasa olasılığı = (1/oran) / toplam. Önce Pinnacle, yoksa piyasa ortalaması, yoksa girilen oranın kendisi; çizgi aynı olmalı.
 - Değer (EV) = olasılık x oran + iade olasılığı - 1.
 - Temkinli değer, model ile piyasa olasılığının ortalamasını kullanır. Futbol sınavında piyasa modelden isabetliydi.
-- Tahmin kaydına, tahminden sonra bilinen ilk oran yazılır ve değişmez.
+- Tahmin kaydına, tahminden sonra bilinen ilk iddaa ya da elle yazılan oran yazılır ve değişmez.
 
 ## Bahis ve kasa (`app/Services/BetService.php`)
 

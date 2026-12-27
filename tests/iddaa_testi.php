@@ -118,7 +118,7 @@ $fake->refuse = 403;
 [$ok] = $process->invoke($sync, IddaaBulletin::KEY, $file);
 check(!$ok && count($fake->calls) === 6, 'ret halinde tek istekte durulur');
 
-// Değer listesi: iddaa piyasanın önündedir, elle girilen iddaa'nın önündedir, sanal kasa piyasada kalır
+// Değer listesi: elle girilen, iddaa, piyasa sırasıyla
 $db->run("INSERT INTO users (username, password_hash, created_at) VALUES ('test', 'x', ?)", [utc_now()]);
 $store = new PredictionStore($db);
 $version = $store->version('football');
@@ -126,10 +126,18 @@ $session = $store->open((int) $db->value('SELECT id FROM users LIMIT 1'), (int) 
 $store->save($session, (int) $version['id'], $id('Arsenal'), [['1X2:HOME', 0.0, 0.5], ['1X2:DRAW', 0.0, 0.25], ['1X2:AWAY', 0.0, 0.25], ['TOTAL:OVER', 2.5, 0.5], ['TOTAL:UNDER', 2.5, 0.5]], 'medium', 0, '{}', '{}');
 $book = new OddsBook($db);
 $book->save($id('Arsenal'), 'AVG', '1X2', 0.0, ['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.7], 'odds_api');
-$sites = static fn (bool $local): array => array_values(array_unique(array_column((new ValueService($db))->find(['spor' => 'futbol', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100], $local)['rows'], 'bookmaker')));
-check($sites(true) === ['iddaa'] && $sites(false) === ['Piyasa ortalaması'], 'değer listesi iddaa, sanal kasa piyasa');
+$find = static fn (): array => (new ValueService($db))->find(['spor' => 'futbol', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100]);
+$sites = static fn (): array => array_values(array_unique(array_column($find()['rows'], 'bookmaker')));
+check($sites() === ['iddaa'] && $find()['rows'][0]['average'] !== null, 'değer iddaa oranından, piyasa oranı yanında');
+check($find()['above'] === [] && $find()['compared'] === 3, 'iddaa piyasanın altındayken ayrı liste boş');
+// iddaa 1.8 / 3.0 / 3.1 idi. Deplasman oranı 4.0 olursa: marjsız piyasa olasılığı (1/3,7) / (1/2,1 + 1/3,5 + 1/3,7)
+$book->save($id('Arsenal'), 'iddaa', '1X2', 0.0, ['HOME' => 1.8, 'DRAW' => 3.0, 'AWAY' => 4.0], 'iddaa');
+$above = $find()['above'];
+check(count($above) === 1 && $above[0]['side'] === 'AWAY' && $above[0]['average'] === 3.7 && abs($above[0]['market_ev'] - (4.0 * (1 / 3.7) / (1 / 2.1 + 1 / 3.5 + 1 / 3.7) - 1)) < 1e-9, 'piyasanın üstündeki oran ayrı listede');
+$db->run("UPDATE odds_snapshots o JOIN bookmakers b ON b.id = o.bookmaker_id SET o.captured_at = ? WHERE b.code = 'AVG'", [$at(time() - 25 * 3600)]);
+check($find()['above'] === [] && $find()['compared'] === 0, 'eski piyasa oranıyla karşılaştırılmaz');
 $book->save($id('Arsenal'), $book->manualBookmaker('Sitem'), '1X2', 0.0, ['HOME' => 1.9], 'manual');
-check($sites(true) === ['Sitem'] && $sites(false) === ['Sitem'], 'elle girilen oran önceliklidir');
+check($sites() === ['Sitem'], 'elle girilen oran önceliklidir');
 
 wipe($db);
 echo "Tüm iddaa testleri geçti.\n";

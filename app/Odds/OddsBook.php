@@ -148,7 +148,7 @@ final class OddsBook
         return (new PredictionService($this->db))->match($matchId) ?? (new BasketballService($this->db))->prediction($matchId);
     }
 
-    /** Maç başlamadıysa, oranı henüz olmayan tahmin kayıtlarına geçerli oranı yazar. Olasılıklar değişmez, yazılan oran sonradan değiştirilmez. */
+    /** Maç başlamadıysa, oranı henüz olmayan tahmin kayıtlarına oynanabilen oranı (elle yazılan, yoksa iddaa) yazar. Olasılıklar değişmez, yazılan oran sonradan değiştirilmez. */
     public function attach(int $matchId): void
     {
         $match = $this->db->row('SELECT status, kickoff_at FROM matches WHERE id = ?', [$matchId]);
@@ -156,7 +156,7 @@ final class OddsBook
         if ($prediction === null || $match['status'] !== 'scheduled' || ($match['kickoff_at'] !== null && $match['kickoff_at'] <= utc_now())) {
             return;
         }
-        $groups = array_filter($this->read([$matchId => $prediction])[$matchId] ?? [], static fn (array $g): bool => $g['is_manual'] || $g['code'] === 'AVG');
+        $groups = array_filter($this->read([$matchId => $prediction])[$matchId] ?? [], static fn (array $g): bool => $g['is_manual'] || $g['code'] === IddaaBulletin::SOURCE);
         usort($groups, static fn (array $a, array $b): int => $b['is_manual'] <=> $a['is_manual'] ?: strcmp($b['captured_at'], $a['captured_at']));
         $session = $this->db->value('SELECT MAX(analysis_session_id) FROM predictions WHERE match_id = ?', [$matchId]);
         foreach ($groups as $group) {

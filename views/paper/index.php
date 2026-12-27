@@ -46,6 +46,7 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
     <div class="col-xl-4"><section class="panel">
         <h2><?= icon('sanal', 44) ?>Nasıl oynar?</h2>
         <ul class="ps-3">
+            <li>Oran: iddaa'nın standart oranı. Maç sayfasına kendi sitenizin oranını yazarsanız o kullanılır.</li>
             <li>Olasılık: model ile piyasanın ortalaması.</li>
             <li>Tutar: Kelly'nin dörtte biri. Tek bahis kasanın en çok <?= $share(PaperService::MAX_BET) ?>'si, 24 saatte toplam en çok <?= $share(PaperService::MAX_DAY) ?>'u.</li>
             <li>24 saat içinde başlayan her maçtan en çok bir bahis; değer yoksa oynamaz.</li>
@@ -61,8 +62,8 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
         <?php if ($pending !== []): $table($pending, false); else: ?><p class="muted">Bekleyen sanal bahis yok.</p><?php endif; ?>
         <p class="muted mb-0"><?php if ($account['is_paused']): ?>Sanal kasa durduruldu, yeni bahis oynamaz.
             <?php elseif ($now['matches'] === 0): ?>Önümüzdeki 24 saatte tahmini olan maç yok.
-            <?php elseif ($now['priced'] === 0): ?>Önümüzdeki 24 saatte tahmini olan <?= $now['matches'] ?> maç var ama hiçbirinin güncel oranı yok.<?php if (!$hasKey): ?> Oranların kendiliğinden inmesi için <a href="/veri-kaynaklari#oranlar">ücretsiz oran anahtarını</a> ekleyin.<?php endif; ?>
-            <?php else: ?>Önümüzdeki 24 saatte tahmini olan <?= $now['matches'] ?> maçın <?= $now['priced'] ?> tanesinde güncel oran, <?= count($now['bets']) ?> tanesinde değer var.<?php endif; ?></p>
+            <?php elseif ($now['priced'] === 0): ?>Önümüzdeki 24 saatte tahmini olan <?= $now['matches'] ?> maç var ama hiçbirinin güncel iddaa oranı yok. Oranlar her gün 09.00'dan sonra bir kez iner.
+            <?php else: ?>Önümüzdeki 24 saatte tahmini olan <?= $now['matches'] ?> maçın <?= $now['priced'] ?> tanesinde güncel iddaa oranı, <?= count($now['bets']) ?> tanesinde değer var.<?php endif; ?></p>
     </section></div>
     <?php if ($settled !== []): ?><div class="col-12"><section class="panel">
         <h2>Sonuçlanan sanal bahisler</h2>

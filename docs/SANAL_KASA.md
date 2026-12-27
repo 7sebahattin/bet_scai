@@ -8,7 +8,8 @@ Değer görülen bahisleri kendiliğinden "oynar" ve sonuçlandırır (`PaperSer
 - Tam Kelly: `(p x (oran - 1) - q) / ((oran - 1) x (p + q))`; q kaybetme olasılığı, iade hesaptan çıkar.
 - Tutar: tam Kelly'nin dörtte biri. Tek bahis kasanın en çok %2'si, 24 saatte toplam en çok %10'u.
 - 24 saat içinde başlayan, oranı 9 saatten yeni maçlar. Maç başına tek bahis: temkinli değeri en yüksek seçenek. Verisi az olan (güveni düşük) maç oynanmaz.
-- Elle yazılan oran varsa o, yoksa piyasa ortalaması kullanılır. Bahis bir kez oynanır, sonradan değişmez.
+- Elle yazılan oran varsa o, yoksa iddaa'nın standart oranı kullanılır; ikisi de yoksa maç oynanmaz. 28.12.2026'ya kadar piyasa ortalamasıyla oynuyordu; o bahisler ayrı deneme olarak kalmalı.
+- Olasılıktaki piyasa payı ve son orana üstünlük Pinnacle ya da piyasa ortalamasından gelir. Onlar yoksa piyasa olasılığı iddaa oranının kendisinden hesaplanır, son orana üstünlük ise hesaplanamaz; bu durumda olumlu karar çıkmaz. Bahis bir kez oynanır, sonradan değişmez.
 - Ertelenen maç iadedir; düzelen skor yeniden hesaplanır.
 - Her otomatik turda ve sayfa açılınca çalışır.
 

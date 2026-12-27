@@ -36,7 +36,7 @@ $currency = $bankroll['currency'] ?? 'TRY';
 <section class="panel mb-4">
     <h2><?= icon('analiz', 44) ?>Değerli görünenler kazandırdı mı?</h2>
     <p class="muted">Kâğıt üzerinde bir denemedir, gerçek bahis değildir: her maç ve markette değeri en yüksek seçeneğe 1 birim yatırılmış sayılır.</p>
-    <?php if ($paper['value']['count'] === 0): ?><p class="mb-0">Oranı bilinen ve değeri artıda olan sonuçlanmış tahmin yok. Maç sayfasından oran girince veya Veri Kaynakları'na oran anahtarı ekleyince burası dolar.</p>
+    <?php if ($paper['value']['count'] === 0): ?><p class="mb-0">Oranı bilinen ve değeri artıda olan sonuçlanmış tahmin yok. iddaa oranı inen ya da maç sayfasından oran yazdığınız maçlar bitince burası dolar.</p>
     <?php else: ?>
     <div class="table-responsive"><table class="table compact"><thead><tr><th>Seçim</th><th class="num">Bahis</th><th class="num">Kazanan</th><th class="num">Net birim</th><th class="num">Getiri</th></tr></thead><tbody>
         <?php foreach (['value' => 'Değer artıda', 'careful' => 'Temkinli değer de artıda'] as $key => $name): $r = $paper[$key]; ?><tr><td><strong><?= $name ?></strong></td><td class="num"><?= $r['count'] ?></td><td class="num"><?= $r['won'] ?></td><td class="num <?= $tone($r['profit']) ?>"><?= number($r['profit'], 2) ?></td><td class="num"><?= $r['roi'] === null ? '-' : $percent($r['roi']) ?></td></tr><?php endforeach; ?>

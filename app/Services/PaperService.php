@@ -23,7 +23,7 @@ final class PaperService
     /** Karar için gereken sonuçlanmış bahis */
     public const ENOUGH = 300;
     private const HOURS_AHEAD = 24;
-    /** Oranlar 8 saatte bir yenilenir; bundan eski oranla oynanmaz. */
+    /** iddaa oranı günde bir kez okunur; bundan eski oranla oynanmaz. */
     private const FRESH_HOURS = 9;
 
     public function __construct(private readonly Database $db)
@@ -62,7 +62,7 @@ final class PaperService
     /**
      * Şu anda oynanabilecek bahisler: maç başına temkinli değeri en yüksek seçenek.
      *
-     * @return array{bets: list<array<string, mixed>>, matches: int, priced: int} matches: 24 saat içinde başlayacak tahminli maç, priced: taze oranı olan
+     * @return array{bets: list<array<string, mixed>>, matches: int, priced: int} matches: 24 saat içinde başlayacak tahminli maç, priced: taze iddaa ya da elle yazılmış oranı olan
      */
     public function candidates(): array
     {
@@ -72,7 +72,7 @@ final class PaperService
         $near = static fn (array $m): bool => $m['kickoff_at'] !== null && $m['kickoff_at'] > $now && $m['kickoff_at'] <= $until;
         $predictions = (new PredictionService($this->db))->upcoming() + (new BasketballService($this->db))->upcoming();
         $best = $priced = [];
-        foreach ((new ValueService($this->db))->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100], false)['rows'] as $r) {
+        foreach ((new ValueService($this->db))->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100])['rows'] as $r) {
             if (!$near($r) || $r['captured_at'] < $fresh) {
                 continue;
             }

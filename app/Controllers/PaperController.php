@@ -3,13 +3,11 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Core\ApiKeys;
 use App\Core\App;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
-use App\Odds\OddsFiles;
 use App\Security\Session;
 use App\Services\PaperService;
 
@@ -49,7 +47,7 @@ final class PaperController
         return Response::html(View::render('paper/index', [
             'title' => 'Sanal Kasa', 'active' => '/sanal-kasa', 'error' => $error, 'account' => $account, 'report' => $paper->report($account), 'now' => $paper->candidates(),
             'pending' => $paper->bets((int) $account['id'], false, self::SHOWN), 'settled' => $paper->bets((int) $account['id'], true, self::SHOWN), 'limit' => self::SHOWN,
-            'hasKey' => ApiKeys::get(OddsFiles::SOURCE) !== null, 'scripts' => ['vendor/chart.umd.min.js', 'js/kasa.js'],
+            'scripts' => ['vendor/chart.umd.min.js', 'js/kasa.js'],
         ]), $error === null ? 200 : 422);
     }
 }

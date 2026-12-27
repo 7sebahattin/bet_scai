@@ -98,7 +98,7 @@ $predict = static function (int $match, array $p, float $over) use ($store, $ver
 $predict($m1, [0.2, 0.2, 0.6], 0.5);
 $predict($m1, [0.5, 0.3, 0.2], 0.6);
 $predict($m2, [0.4, 0.3, 0.3], 0.5);
-$book->save($m1, 'AVG', '1X2', 0, ['HOME' => 2.5, 'DRAW' => 3.0, 'AWAY' => 3.0], 'odds_api');
+$book->save($m1, 'iddaa', '1X2', 0, ['HOME' => 2.5, 'DRAW' => 3.0, 'AWAY' => 3.0], 'iddaa');
 $book->attach($m1);
 $bets = new BetService($db);
 $bets->open($user, 1000, 10);

@@ -37,25 +37,26 @@ $import = static function (int $pair, int $hours, ?int $h = null, ?int $a = null
 $store = new PredictionStore($db);
 $version = $store->version('football');
 $book = new OddsBook($db);
-$prepare = static function (int $match, float $home, string $confidence = 'medium') use ($store, $version, $user, $book): void {
+$prepare = static function (int $match, float $home, string $confidence = 'medium', string $bookmaker = 'iddaa') use ($store, $version, $user, $book): void {
     $session = $store->open($user, (int) $version['sport_id'], gmdate('Y-m-d'), []);
     $rest = (1 - $home) / 2;
     $store->save($session, (int) $version['id'], $match, [['1X2:HOME', 0.0, $home], ['1X2:DRAW', 0.0, $rest], ['1X2:AWAY', 0.0, $rest], ['TOTAL:OVER', 2.5, 0.5], ['TOTAL:UNDER', 2.5, 0.5]], $confidence, 0, '{}', '{}');
-    $book->save($match, 'AVG', '1X2', 0, ['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.7], 'odds_api');
+    $book->save($match, $bookmaker, '1X2', 0, ['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.7], $bookmaker === 'iddaa' ? 'iddaa' : 'odds_api');
 };
 $paper = new PaperService($db);
 check((float) $paper->account()['balance'] === 10000.0 && $paper->run() === 0 && $paper->report($paper->account())['verdict'] === 'wait', 'kasa hazır, maç yokken oynamaz');
 
-// Beş maç: güçlü değer, küçük değer, verisi az, uzak, bayat oranlı
+// Altı maç: güçlü değer, küçük değer, verisi az, uzak, bayat oranlı, yalnızca piyasa oranı olan
 [$m1, $m2, $low, $far, $stale] = [$import(0, 5), $import(1, 6), $import(2, 7), $import(3, 30), $import(4, 8)];
 $prepare($m1, 0.60);
 $prepare($m2, 0.50);
 $prepare($low, 0.60, 'low');
 $prepare($far, 0.60);
 $prepare($stale, 0.60);
+$prepare($import(10, 20), 0.60, 'medium', 'AVG');
 $db->run('UPDATE odds_snapshots SET captured_at = ? WHERE match_id = ?', [gmdate('Y-m-d H:i:s', time() - 10 * 3600), $stale]);
 $now = $paper->candidates();
-check(array_column($now['bets'], 'match_id') === [$m1, $m2] && $now['matches'] === 4 && $now['priced'] === 3, 'uygun maçlar seçilir');
+check(array_column($now['bets'], 'match_id') === [$m1, $m2] && $now['matches'] === 5 && $now['priced'] === 3, 'uygun maçlar seçilir');
 check($paper->run() === 2 && $paper->run() === 0, 'her maça bir kez oynanır');
 $bet = $db->row('SELECT * FROM paper_bets WHERE match_id = ?', [$m1]);
 // Marjsız piyasa 0,461347; ortalama 0,530673; değer 0,114414; Kelly 0,104013; dörtte biri %2,6, sınır %2
