@@ -96,6 +96,14 @@ function csrfGecerliMi(): bool
     return is_string($gelen) && hash_equals(csrf(), $gelen);
 }
 
+/** Şifre denemelerini sıraya sokar: aynı anda tek deneme yapılabilir. Kilit istek bitince kalkar. */
+function denemeKilidi(): bool
+{
+    static $kilit;
+    $kilit = @fopen(sys_get_temp_dir() . '/bet-kontrol-' . md5(__DIR__) . '.lock', 'c');
+    return $kilit !== false && flock($kilit, LOCK_EX | LOCK_NB);
+}
+
 function oturumAc(bool $yerel): void
 {
     session_name('bet_kontrol');
@@ -163,14 +171,17 @@ function girisZorunlu(): array
     $parmakIzi = hash('sha256', (string) $sonuc['ayar']['erisim_anahtari']);
     if ($islem === 'giris') {
         $girilen = $_POST['anahtar'] ?? '';
-        if (csrfGecerliMi() && is_string($girilen) && hash_equals($parmakIzi, hash('sha256', $girilen))) {
+        if (!denemeKilidi()) {
+            $uyari = 'Başka bir deneme sürüyor. Birkaç saniye sonra yeniden deneyin.';
+        } elseif (csrfGecerliMi() && is_string($girilen) && hash_equals($parmakIzi, hash('sha256', $girilen))) {
             session_regenerate_id(true);
             $_SESSION['giris'] = $parmakIzi;
             header('Location: ' . $adres, true, 303);
             exit;
+        } else {
+            sleep(1);
+            $uyari = 'Anahtar yanlış. bet-ayar.php içindeki erisim_anahtari değerini aynen yazın.';
         }
-        sleep(1);
-        $uyari = 'Anahtar yanlış. bet-ayar.php içindeki erisim_anahtari değerini aynen yazın.';
     }
     if (!hash_equals($parmakIzi, (string) ($_SESSION['giris'] ?? ''))) {
         sayfaBasi('Hosting kontrolü', 'Devam etmek için bet-ayar.php içine yazdığınız erişim anahtarını girin.');

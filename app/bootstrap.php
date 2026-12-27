@@ -7,6 +7,15 @@ const APP_ROOT = __DIR__ . '/..';
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
+ini_set('zend.exception_ignore_args', '1'); // Hata dökümünde işlev girdileri (şifre gibi) yer almasın
+// Hostingin varsayılan günlüğü web klasöründe olabilir; uygulamanınki storage içindedir ve en çok iki dosyada 2'şer MB tutar.
+$log = APP_ROOT . '/storage/logs/app.log';
+is_dir(dirname($log)) || @mkdir(dirname($log), 0700, true);
+if (is_file($log) && filesize($log) > 2_000_000) {
+    @rename($log, dirname($log) . '/app.eski.log');
+}
+ini_set('error_log', $log);
+unset($log);
 date_default_timezone_set('UTC');
 mb_internal_encoding('UTF-8');
 

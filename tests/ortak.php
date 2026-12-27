@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 /** Veritabanı testlerinin ortak kısmı. DİKKAT: test veritabanındaki tabloları siler, yalnızca test sunucusunda çalıştırın. */
 require __DIR__ . '/../app/bootstrap.php';
+ini_set('error_log', ''); // Testlerde uyarılar ekranda görünsün
 
 use App\Core\Config;
 use App\Core\Database;

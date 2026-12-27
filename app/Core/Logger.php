@@ -5,7 +5,7 @@ namespace App\Core;
 
 use Throwable;
 
-/** Hataları web klasörünün dışındaki günlüğe yazar. Gizli değerleri siler. */
+/** Hataları PHP günlüğüne (bootstrap.php: storage/logs) yazar. Gizli değerleri siler. */
 final class Logger
 {
     public static function exception(Throwable $e): void
@@ -17,13 +17,6 @@ final class Logger
         } catch (Throwable) {
             // Ayar okunamadan oluşan hatada silinecek gizli değer de yoktur.
         }
-        $line = sprintf("%s %s: %s (%s:%d)\n", utc_now(), $e::class, $message, basename($e->getFile()), $e->getLine());
-        $directory = APP_ROOT . '/storage/logs';
-        if (!is_dir($directory)) {
-            @mkdir($directory, 0700, true);
-        }
-        if (@file_put_contents($directory . '/app-' . gmdate('Y-m') . '.log', $line, FILE_APPEND | LOCK_EX) === false) {
-            error_log(rtrim($line));
-        }
+        error_log(sprintf('%s: %s (%s:%d)', $e::class, $message, basename($e->getFile()), $e->getLine()));
     }
 }

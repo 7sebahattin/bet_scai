@@ -15,7 +15,7 @@ AddDefaultCharset UTF-8
     RewriteRule ^ index.php [L]
 </IfModule>
 
-<FilesMatch "(^\.|^bet-ayar|\.(sql|log|ini|sh|yml|yaml|bak|md)$)">
+<FilesMatch "(^\.|^bet-ayar|^error_log|\.(sql|log|ini|sh|yml|yaml|bak|md)$)">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

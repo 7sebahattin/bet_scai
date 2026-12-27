@@ -31,6 +31,14 @@ if grep -q '^HATA' <<<"$rapor"; then hata 'veritabanı raporunda hata var'; fi
 if grep -qF "$TEST_DB_SIFRE" <<<"$rapor"; then hata 'şifre sayfada göründü'; fi
 
 rm "$gecici/c"
-curl -sS --noproxy '*' $adres/index.php | grep -q 'erişim anahtarını girin' || hata 'giriş ekranı açılmadı'
+istek $adres/index.php | grep -q 'erişim anahtarını girin' || hata 'giriş ekranı açılmadı'
+gir() { istek "${@:2}" -d "csrf=$(jeton $adres/index.php)&islem=giris&anahtar=$1" $adres/index.php; }
+gir yanlis | grep 'Anahtar yanlış' >/dev/null || hata 'yanlış anahtar reddedilmedi'
+kilit="${TMPDIR:-/tmp}/bet-kontrol-$(printf %s "$gecici/public/bet-kontrol/inc" | md5sum | cut -c-32).lock"
+exec 9<"$kilit"; flock 9
+gir "$anahtar" | grep 'Başka bir deneme sürüyor' >/dev/null || hata 'aynı anda ikinci deneme yapılabildi'
+exec 9<&-
+[ "$(gir "$anahtar" -o /dev/null -w '%{http_code}')" = 303 ] || hata 'doğru anahtarla giriş yapılamadı'
+rm "$kilit"
 if grep -qiE 'warning|fatal|deprecated|notice' "$gecici/php.log"; then hata 'PHP uyarısı var'; fi
 echo 'Tüm kurulum testleri geçti.'

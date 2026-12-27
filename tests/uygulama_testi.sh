@@ -9,7 +9,7 @@ cp -r "$kok/public" "$g/web"
 cp -r "$kok/app" "$kok/views" "$kok/database" "$g/bet_app/"
 export ANAHTAR='deneme-anahtari-1234'
 php -r 'echo "<?php return ", var_export(["erisim_anahtari" => getenv("ANAHTAR"), "veritabani" => ["sunucu" => getenv("BET_DB_SUNUCU"), "ad" => "derspros_bets", "kullanici" => "derspros_sebahattin", "sifre" => getenv("TEST_DB_SIFRE")]], true), ";";' >"$g/bet-ayar.php"
-php -S 127.0.0.1:8098 -t "$g/web" "$g/web/index.php" >"$g/php.log" 2>&1 &
+php -d opcache.enable=0 -S 127.0.0.1:8098 -t "$g/web" "$g/web/index.php" >"$g/php.log" 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null || true; rm -rf "${g:?}"' EXIT
 sleep 1
@@ -64,6 +64,25 @@ bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/cikis)" 419 'CSRF jetonsuz istek reddedilir'
 istek -D "$g/baslik" -o /dev/null $a/; grep -qi '^content-security-policy' "$g/baslik" || hata 'güvenlik başlığı'
 
+# Göç yarıda kalınca açıklama çıkar, düzelince kaldığı yerden sürer
+log="$g/bet_app/storage/logs/app.log"
+[ ! -e "$log" ] || hata 'beklenmeyen günlük kaydı'
+goc="$g/bet_app/database/migrations/999_deneme.sql"
+printf 'CREATE TABLE deneme (id INT);\n\nINSERT INTO olmayan VALUES (1);\n' >"$goc"
+bekle "$(yon /)" "$a/guncelleme" 'yeni göç güncelleme ekranını açar'
+bekle "$(gonder /guncelleme)" 500 'hatalı göç'
+grep -q 'kaldığı yerden sürer' "$g/yanit" && grep -q 'PDOException' "$log" || hata 'yarım göç açıklaması'
+rm "$goc"
+
+# Yakalanamayan PHP hatasında boş sayfa yerine açıklama
+sinif="$g/bet_app/app/Controllers/SectionController.php"
+cp "$sinif" "$g/yedek"
+echo '<?php ini_set("memory_limit", "8M"); ob_start(); echo "yarım"; $x = str_repeat("x", 20000000);' >"$sinif"
+bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/kasa)" 500 'bellek hatası'
+grep -q '^<!doctype html>.*sınırlarını aştı' "$g/yanit" || hata 'bellek hatası açıklaması'
+cp "$g/yedek" "$sinif"
+rm "$log"
+
 # İkinci cihaz: şifre değişince oturumu kapanır
 c="$g/c2"
 bekle "$(yon /)" "$a/giris" 'girişsiz erişim kapalı'
@@ -80,4 +99,16 @@ for i in 1 2 3 4 5; do bekle "$(gonder /giris username=yonetici password=yanlis)
 bekle "$(gonder /giris username=yonetici "password=$s2")" 422 'sınır dolunca doğru şifre de bekler'
 grep -q '15 dakika' "$g/yanit" || hata 'sınır mesajı'
 if grep -qiE 'warning|fatal|deprecated|notice' "$g/php.log" || compgen -G "$g/bet_app/storage/logs/*" >/dev/null; then hata 'PHP uyarısı veya günlük kaydı var'; fi
+
+# Veritabanı kapalıyken açıklama çıkar
+sed -i "s/'sunucu' => .*/'sunucu' => '127.0.0.1', 'port' => 1,/" "$g/bet-ayar.php"
+bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/)" 503 'veritabanı kapalı'
+grep -q 'Veritabanına bağlanılamadı' "$g/yanit" || hata 'veritabanı açıklaması'
+# Oturum kaydedilemiyorsa giriş ekranı sessizce başa dönmek yerine nedeni yazar
+kill $pid; wait $pid 2>/dev/null || true
+(trap '' XFSZ; ulimit -f 0; exec php -d opcache.enable=0 -S 127.0.0.1:8098 -t "$g/web" "$g/web/index.php" >/dev/null 2>&1) &
+pid=$!
+sleep 1
+c="$g/c3"; bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/giris)" 500 'oturum kaydedilemiyor'
+grep -q 'disk alanı dolmuş' "$g/yanit" || hata 'disk açıklaması'
 echo 'Tüm uygulama testleri geçti.'

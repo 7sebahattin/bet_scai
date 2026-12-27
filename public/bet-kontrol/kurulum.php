@@ -40,9 +40,8 @@ function kur(string $anahtar, string $tekrar, string $sifre): ?array
         return ['pdo_mysql eklentisi kapalı', 'Hosting panelindeki PHP Version seçici bölümünden pdo_mysql eklentisini açın.'];
     }
 
-    // Şifre denemelerini sıraya sokar: aynı anda tek deneme, her biri en az 2 saniye.
-    $kilit = fopen(sys_get_temp_dir() . '/bet-kurulum-' . md5(__DIR__) . '.lock', 'c');
-    if (!$kilit || !flock($kilit, LOCK_EX | LOCK_NB)) {
+    // Aynı anda tek deneme, her biri en az 2 saniye.
+    if (!denemeKilidi()) {
         return ['Başka bir deneme sürüyor', 'Birkaç saniye sonra yeniden deneyin.'];
     }
     sleep(2);

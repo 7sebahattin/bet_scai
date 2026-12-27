@@ -22,10 +22,12 @@ ana dizin/
 
 Varsayılan dala giden her değişiklik testlerden sonra otomatik yayınlanır. Yeni göç dosyası varsa ilk girişte "Veritabanı güncellemesi" ekranı çıkar. Yayınlanmış bir göç dosyası değiştirilmez, yenisi eklenir.
 
+Yayında yalnızca değişen dosyalar yüklenir, depodan silinenler sunucudan da silinir (`.github/dagit.sh`). Sunucudaki kod elle değiştirildiyse Actions > Run workflow ekranında "Değişmeyen dosyaları da yeniden yükle" seçilir. Hata günlüğü sunucuda `bet_app/storage/logs/app.log` dosyasındadır.
+
 **Yedek:** kod GitHub'dadır. Veritabanı ve `bet-ayar.php` için hosting panelindeki Yedekleme Yöneticisi kullanılır.
 
 ## Testler
 
-`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `futbol_testi.php`, `tahmin_testi.php`, `basketbol_testi.php`, `uygulama_testi.sh`.
+`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `guvenlik_testi.php`, `futbol_testi.php`, `tahmin_testi.php`, `basketbol_testi.php`, `uygulama_testi.sh`. `dagitim_testi.sh` veritabanı istemez, `lftp` ister.
 
 3B ikonlar: Microsoft Fluent Emoji (MIT). Yazı tipi: Archivo (SIL OFL). Arayüz: Bootstrap 5 (MIT). Lisans metinleri dosyaların yanındadır.

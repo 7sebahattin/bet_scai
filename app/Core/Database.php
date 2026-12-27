@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Core;
 
 use PDO;
+use PDOException;
 use PDOStatement;
 use Throwable;
 
@@ -15,18 +16,23 @@ final class Database
 
     public static function connect(Config $config): self
     {
-        $pdo = new PDO(
-            "mysql:host={$config->dbHost};port={$config->dbPort};dbname={$config->dbName};charset=utf8mb4",
-            $config->dbUser,
-            $config->dbPassword,
-            [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-                PDO::ATTR_TIMEOUT => 10,
-            ],
-        );
-        $pdo->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, time_zone = '+00:00', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+        try {
+            $pdo = new PDO(
+                "mysql:host={$config->dbHost};port={$config->dbPort};dbname={$config->dbName};charset=utf8mb4",
+                $config->dbUser,
+                $config->dbPassword,
+                [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                    PDO::ATTR_TIMEOUT => 10,
+                ],
+            );
+            $pdo->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, time_zone = '+00:00', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+        } catch (PDOException $e) {
+            Logger::exception($e);
+            throw new HttpException(503, 'Veritabanına bağlanılamadı. Birkaç dakika sonra yeniden deneyin. Sürerse hosting panelinde veritabanının açık olduğunu ve şifresinin değişmediğini kontrol edin.');
+        }
         return new self($pdo);
     }
 

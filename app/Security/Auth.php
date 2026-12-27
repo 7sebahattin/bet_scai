@@ -39,12 +39,14 @@ final class Auth
             return 'Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin.';
         }
         $user = App::db()->row('SELECT * FROM users WHERE username = ?', [$username]);
-        // Kullanıcı yoksa da özet hesaplanır; yanıt süresi kullanıcı adını ele vermez.
-        $hash = $user['password_hash'] ?? Password::hash('var-olmayan-kullanici');
-        if (!password_verify($password, $hash) || $user === null) {
+        if ($user === null) {
+            // Doğrulama kadar süren bir özet hesaplanır; yanıt süresi kullanıcı adını ele vermez.
+            Password::hash($password);
+        }
+        if ($user === null || !password_verify($password, $user['password_hash'])) {
             return 'Kullanıcı adı veya şifre yanlış.';
         }
-        if (Password::needsRehash($hash)) {
+        if (Password::needsRehash($user['password_hash'])) {
             App::db()->run('UPDATE users SET password_hash = ? WHERE id = ?', [Password::hash($password), $user['id']]);
         }
         self::clearAttempts($ip, $attemptId);
@@ -109,8 +111,13 @@ final class Auth
         App::db()->run('UPDATE login_attempts SET success = 1 WHERE id = ?', [$attemptId]);
     }
 
+    /** IPv6'da tek bağlantı 2^64 adres kullanabildiği için sınır, adresin ilk yarısına uygulanır. */
     private static function ipHash(string $ip): string
     {
+        $binary = (string) @inet_pton($ip);
+        if (strlen($binary) === 16 && !str_starts_with($binary, "\0\0\0\0\0\0\0\0\0\0\xff\xff")) {
+            $ip = bin2hex(substr($binary, 0, 8));
+        }
         return hash_hmac('sha256', $ip, Config::current()->accessKey);
     }
 }

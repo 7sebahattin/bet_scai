@@ -5,11 +5,13 @@ namespace App\Controllers;
 
 use App\Core\App;
 use App\Core\Config;
+use App\Core\Logger;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
 use App\Security\Auth;
 use App\Security\Password;
+use Throwable;
 
 /** Tabloları ve ilk yönetici hesabını oluşturur. Hesap varken App bu ekranı açmaz. */
 final class SetupController
@@ -48,7 +50,12 @@ final class SetupController
             return $problem;
         }
 
-        App::migrator()->migrate();
+        try {
+            App::migrator()->migrate();
+        } catch (Throwable $e) {
+            Logger::exception($e);
+            return 'Tablolar oluşturulamadı. Biten adımlar kayıtlı; yeniden denerseniz kaldığı yerden sürer. Sorun sürerse ayrıntı sunucudaki günlüktedir.';
+        }
         if ((int) $db->value('SELECT COUNT(*) FROM users') > 0) {
             return 'Yönetici hesabı zaten oluşturulmuş. Giriş sayfasına gidin.';
         }

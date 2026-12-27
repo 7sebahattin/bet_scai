@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Core;
 
 use RuntimeException;
+use Throwable;
 
 /** Web klasörünün dışındaki bet-ayar.php dosyasını okur. */
 final class Config
@@ -30,10 +31,15 @@ final class Config
         if (self::$current !== null) {
             return self::$current;
         }
-        $data = require $file;
+        try {
+            $data = require $file;
+        } catch (Throwable) {
+            // Yazım hatasının iletisi şifrenin bir parçasını içerebilir; günlüğe geçirilmez.
+            $data = null;
+        }
         $db = is_array($data) ? ($data['veritabani'] ?? null) : null;
-        if (!is_array($db) || strlen((string) ($data['erisim_anahtari'] ?? '')) < 16) {
-            throw new RuntimeException('bet-ayar.php eksik veya bozuk.');
+        if (!is_array($db) || !isset($db['sunucu'], $db['ad'], $db['kullanici'], $db['sifre']) || strlen((string) ($data['erisim_anahtari'] ?? '')) < 16) {
+            throw new HttpException(500, 'Ayar dosyası (bet-ayar.php) eksik veya bozuk. Hosting panelinden dosyadaki tırnak ve virgülleri kontrol edin.');
         }
         return self::$current = new self(
             (string) $data['erisim_anahtari'],
