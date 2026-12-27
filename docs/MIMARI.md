@@ -41,7 +41,7 @@ Kontrol tarihi: 26.12.2026.
 
 | Kaynak | Ücretsiz kapsam | Doğrulama | Risk |
 |---|---|---|---|
-| TheSportsDB | Bu sezonun sonuçları ve saatleri | Resmi belge okundu, 720 maç doğrulandı | Dakikada 30 istek |
+| TheSportsDB | Bu sezonun sonuçları ve saatleri | Resmi belge okundu, dört sezon doğrulandı | Dakikada 30 istek |
 | openfootball | Geçmiş sezonlar ve program | Dosyalar incelendi, lisans CC0 | Süren sezon seyrek güncelleniyor |
 | The Odds API | Ayda 500 kredi. Kredi = pazar sayısı × bölge sayısı. NBA ve EuroLeague listede. | Resmi sayfa okundu | 5 lig ve NBA her gün çekilirse kota yetmeyebilir |
 | balldontlie (NBA) | Takım, oyuncu, maç. Dakikada 5 istek. | Resmi sayfa okundu | Maç istatistikleri, sakatlık ve oranlar ücretli |

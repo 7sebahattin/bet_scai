@@ -21,4 +21,4 @@ Ligler: Premier League, La Liga, Bundesliga, Serie A, Ligue 1. Bu sezon ve önce
 
 ## Doğrulama (27.12.2026)
 
-2026/27'nin 720 oynanmış maçında TheSportsDB skorları ikinci bir kaynakla karşılaştırıldı, fark çıkmadı. openfootball'un önceki üç sezonunda 5.256 maçın 11'inin sonucu eksikti, yanlış sonuç bulunmadı.
+Dört sezonun ortak 5.998 maçında skorlar ikinci bir kaynakla karşılaştırıldı, fark çıkmadı. Bir La Liga maçının tarihi farklı (0-5; 10.10.2026 yerine 09.12.2026), Ligue 1 2025/26'da bir maçın sonucu kaynakta yok.
