@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Analytics\Paired;
 use App\Core\Database;
 use App\Odds\OddsBook;
 use App\Odds\Value;
@@ -230,6 +231,27 @@ final class BetService
             $error = 1.96 * sqrt($squares * $n / ($n - 1)) / $staked;
         }
         return ['count' => $n, 'won' => $won($rows), 'with_model' => count($modelled), 'model_won' => $won($modelled), 'expected' => (float) array_sum(array_column($modelled, 'model_probability')), 'staked' => $staked, 'profit' => $profit, 'roi' => $n === 0 ? null : $profit / $staked, 'error' => $error];
+    }
+
+    /**
+     * Alınan oran, maç öncesi son piyasa oranından iyi miydi? Artı ortalama, az bahiste bile kazançtan daha güvenilir bir işarettir.
+     *
+     * @return array{count: int, mean: ?float, error: ?float}
+     */
+    public function closingValue(): array
+    {
+        $bets = $this->db->rows("SELECT b.match_id, b.odds, b.line_value, CONCAT(k.code, ':', x.code) AS code FROM bets b JOIN matches m ON m.id = b.match_id JOIN market_selections x ON x.id = b.market_selection_id JOIN markets k ON k.id = x.market_id
+            WHERE m.status = 'finished' AND m.kickoff_at IS NOT NULL AND b.placed_at < m.kickoff_at");
+        $closing = (new OddsBook($this->db))->closing(array_values(array_unique(array_map(intval(...), array_column($bets, 'match_id')))));
+        $values = [];
+        foreach ($bets as $b) {
+            $last = $closing[(int) $b['match_id']][$b['code'] . '|' . (float) $b['line_value']] ?? null;
+            if ($last !== null) {
+                $values[] = (float) $b['odds'] * $last['probability'] - 1;
+            }
+        }
+        $n = count($values);
+        return ['count' => $n, 'mean' => $n === 0 ? null : array_sum($values) / $n, 'error' => Paired::test($values)['error'] ?? null];
     }
 
     /** @return array<string, mixed>|null Aynı anda gelen iki isteğin bakiyeyi bozmaması için kilitlenir */

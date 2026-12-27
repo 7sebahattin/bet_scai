@@ -76,7 +76,14 @@ bekle "$(gonder '/bahisler/ekle?mac=1' mac=1 secim=TOTAL:OVER cizgi=2,5 oran=2 t
 istek "$a/bahisler?durum=sonuclanan" | grep '+15,00 ₺' >/dev/null || hata 'bahis sonuçlanmadı'
 bekle "$(gonder /bahisler bahis=1 sonuc=void)" 303 'bahis iadesi'
 istek $a/kasa | grep '1.515,00 ₺' >/dev/null || hata 'kasa son bakiye'
-for y in /kasa '/gunluk-analiz?spor=deger' '/gunluk-analiz?spor=deger&en_az=1,5&deger=-100&tur=futbol'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
+bekle "$(gonder /modeller islem=ara spor=futbol)" 303 'arama isteği'
+istek $a/modeller | grep 'Yeterli sonuç yok' >/dev/null || hata 'az veriyle arama uyarısı'
+bekle "$(HEDEF=/modeller/adim gonder /modeller x=1)" 200 'arama adımı'
+bekle "$(gonder /modeller islem=onayla surum=99)" 303 'olmayan sürüm'
+bekle "$(gonder /modeller islem=baska)" 400 'bilinmeyen model işlemi'
+bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/modeller/adim)" 419 'jetonsuz arama adımı reddedilir'
+istek $a/performans | grep 'Gerçek bahisleriniz' >/dev/null || hata 'performans sayfası'
+for y in '/performans?spor=basketbol&donem=30' '/performans?donem=bozuk' '/modeller?spor=basketbol' /kasa '/gunluk-analiz?spor=deger' '/gunluk-analiz?spor=deger&en_az=1,5&deger=-100&tur=futbol'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
 
 php "$g/bet_app/app/otomatik.php" | grep 'güncellemesi bekliyor' >/dev/null && hata 'zamanlayıcı göç bekliyor sandı'
 istek "$a/veri-kaynaklari" | grep 'Zamanlayıcı en son' >/dev/null || hata 'zamanlayıcı kaydı görünmüyor'
@@ -97,7 +104,7 @@ grep -q 'kaldığı yerden sürer' "$g/yanit" && grep -q 'PDOException' "$log" |
 rm "$goc"
 
 # Yakalanamayan PHP hatasında boş sayfa yerine açıklama
-sinif="$g/bet_app/app/Controllers/SectionController.php"
+sinif="$g/bet_app/app/Controllers/PerformanceController.php"
 cp "$sinif" "$g/yedek"
 echo '<?php ini_set("memory_limit", "8M"); ob_start(); echo "yarım"; $x = str_repeat("x", 20000000);' >"$sinif"
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/performans)" 500 'bellek hatası'

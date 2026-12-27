@@ -15,11 +15,29 @@ final class FootballBacktest
      */
     public static function run(array $matches, int $fromSeason, int $toSeason, array $params = FootballPredictor::DEFAULTS): array
     {
+        return self::walk($matches, static fn (array $m): bool => $m['season'] >= $fromSeason && $m['season'] <= $toSeason, $params);
+    }
+
+    /**
+     * Belirli günlerin sınavı; $toDay dahil değildir.
+     *
+     * @param list<array{day: int, season: int, home: int, away: int, h: int, a: int}> $matches
+     * @param array<string, float> $params
+     * @return list<array{match: array<string, int>, prediction: array<string, mixed>}>
+     */
+    public static function days(array $matches, int $fromDay, int $toDay, array $params): array
+    {
+        return self::walk($matches, static fn (array $m): bool => $m['day'] >= $fromDay && $m['day'] < $toDay, $params);
+    }
+
+    /** @param list<array<string, int>> $matches @param callable(array<string, int>): bool $wanted @param array<string, float> $params @return list<array{match: array<string, int>, prediction: array<string, mixed>}> */
+    private static function walk(array $matches, callable $wanted, array $params): array
+    {
         $results = [];
         $predictor = null;
         $day = null;
         foreach ($matches as $i => $m) {
-            if ($m['season'] < $fromSeason || $m['season'] > $toSeason) {
+            if (!$wanted($m)) {
                 continue;
             }
             if ($m['day'] !== $day) {

@@ -64,7 +64,8 @@ API anahtarı hiçbir sütuna yazılmaz.
 | `analysis_sessions` | user_id, sport_id, target_date, filters (JSON), status, started_at, finished_at, match_count | ix started_at |
 | `predictions` | analysis_session_id, match_id, model_version_id, market_selection_id, line_value, probability, push_probability, fair_odds, odds_snapshot_id, offered_odds, implied_probability, fair_market_probability, bookmaker_margin, expected_value, confidence, data_cutoff_at, passed_filters, explanation (JSON), created_at | (analysis_session_id, match_id, model_version_id, market_selection_id, line_value) |
 | `prediction_features` | prediction_id, features (JSON), feature_version, source_summary (JSON) | prediction_id |
-| `prediction_results` | prediction_id, outcome, actual_total, brier, log_loss, market_brier, market_log_loss, closing_odds, settled_at | prediction_id |
+| `prediction_results` | prediction_id, outcome, actual_total, brier, log_loss, market_brier, market_log_loss, closing_odds, closing_probability, settled_at | prediction_id |
+| `model_searches` | sport_id, baseline_version_id, candidate_version_id, status (running/done/cancelled), train_from, test_from, test_to, state (JSON), message | ix status |
 
 - Filtreye takılan tahminler de saklanır (`passed_filters = 0`). Böylece yalnızca seçilen tahminlerden öğrenme yanlılığı oluşmaz.
 - `data_cutoff_at`, maç başlangıcından önce olmak zorunda. Uygulama aksini kaydetmez.

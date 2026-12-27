@@ -35,4 +35,4 @@ Sabitler 2024/25 ve 2025/26 maçlarıyla seçildi, sonra donduruldu. 2026/27 yal
 - Başlamış maça tahmin yazılmaz. Tahmin değişirse yeni kayıt eklenir, eskisi silinmez; ekranlarda ve başarı hesabında başlamadan önceki son tahmin kullanılır.
 - Ligde 100'den az sonuç veya takımda 3'ten az maç varsa tahmin üretilmez.
 - Güven: takımın 10'dan az maçı varsa ya da eksik sonucu varsa düşük, değilse orta. "Yüksek", canlı tahminler yeterince birikip doğrulanana kadar verilmez.
-- Sabitler `model_parameters` tablosundadır. Sürüm 1.0 değiştirilmez; yeni sabitler yeni sürüm olur ve onay ister (Faz 6).
+- Sabitler `model_parameters` tablosundadır. Sürüm 1.0 değiştirilmez; yeni sabitler yeni sürüm olur ve onay ister ([Performans ve öğrenme](PERFORMANS_VE_OGRENME.md)).

@@ -119,6 +119,29 @@ final class OddsBook
         };
     }
 
+    /**
+     * Maç öncesi kaydedilen son piyasa oranları: önce Pinnacle, yoksa piyasa ortalaması.
+     *
+     * @param list<int> $matchIds
+     * @return array<int, array<string, array{odds: float, probability: float}>> Maç => "market:seçenek|çizgi" => oran ve marjsız olasılık
+     */
+    public function closing(array $matchIds): array
+    {
+        $result = [];
+        foreach ($this->read(array_fill_keys($matchIds, null)) as $id => $groups) {
+            foreach (array_reverse(self::REFERENCES) as $code) {
+                foreach ($groups as $group) {
+                    foreach ($group['code'] === $code ? $group['options'] : [] as $side => $o) {
+                        if ($o['fair'] !== null) {
+                            $result[$id][$group['market'] . ':' . $side . '|' . $o['line']] = ['odds' => $o['odds'], 'probability' => $o['fair']];
+                        }
+                    }
+                }
+            }
+        }
+        return $result;
+    }
+
     /** @return array<string, mixed>|null Maçın son tahmini */
     public function prediction(int $matchId): ?array
     {

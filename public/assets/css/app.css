@@ -204,3 +204,10 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .value-table td[data-label]::before{content:attr(data-label);display:block;font-size:.85rem;color:var(--muted);font-weight:400}
 .moves td,.moves th{padding-inline:.2rem;font-size:.85rem}}
 .odds-form legend{grid-column:1/-1;margin:.4rem 0 0}
+.badge-state{font-size:.95rem;font-weight:650;padding:.25rem .7rem;border-radius:999px;border:1px solid var(--bs-border-color);color:var(--muted)}
+.badge-state.active{background:var(--current);color:var(--bs-body-color)}
+.badge-state.candidate{border-color:var(--bar-away);color:var(--bs-body-color)}
+.compact{margin-bottom:.7rem}
+.actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:1rem}
+.actions .btn{margin:0;min-height:48px}
+@media(max-width:700px){.compact td,.compact th{padding-inline:.2rem;font-size:.92rem}}

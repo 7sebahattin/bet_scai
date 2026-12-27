@@ -10,8 +10,9 @@ use App\Controllers\BasketballController;
 use App\Controllers\BetController;
 use App\Controllers\DashboardController;
 use App\Controllers\FootballController;
+use App\Controllers\ModelController;
 use App\Controllers\OddsController;
-use App\Controllers\SectionController;
+use App\Controllers\PerformanceController;
 use App\Controllers\SettingsController;
 use App\Controllers\SetupController;
 use App\Controllers\SourcesController;
@@ -20,6 +21,7 @@ use App\Football\SyncService;
 use App\Security\Auth;
 use App\Security\Csrf;
 use App\Security\Session;
+use App\Services\Automation;
 use Throwable;
 
 final class App
@@ -102,7 +104,11 @@ final class App
         }
         if ($request->path === '/otomatik' && $request->method === 'POST') {
             Session::release();
-            return Response::json((new SyncService(self::db()))->next());
+            $step = (new SyncService(self::db()))->next();
+            if ($step['done'] && $step['ok']) {
+                Automation::process(self::db());
+            }
+            return Response::json($step);
         }
         if ($request->path === '/oranlar' && $request->method === 'POST') {
             return (new OddsController())->save($request);
@@ -115,6 +121,13 @@ final class App
         }
         if ($request->path === '/kasa') {
             return (new BankrollController())->handle($request);
+        }
+        if ($request->path === '/modeller') {
+            return (new ModelController())->handle($request);
+        }
+        if ($request->path === '/modeller/adim' && $request->method === 'POST') {
+            Session::release();
+            return (new ModelController())->step();
         }
         if ($request->path === '/gunluk-analiz') {
             return (new AnalysisController())->daily($request);
@@ -146,8 +159,8 @@ final class App
         if ($request->path === '/basketbol/mac') {
             return (new BasketballController())->match($request);
         }
-        if (isset(Navigation::PLANNED[$request->path])) {
-            return (new SectionController())->show($request->path);
+        if ($request->path === '/performans') {
+            return (new PerformanceController())->index($request);
         }
         throw new HttpException(404, 'Aradığınız sayfa bulunamadı.');
     }

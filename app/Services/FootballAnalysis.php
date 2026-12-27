@@ -62,7 +62,7 @@ final class FootballAnalysis
         if ($open === []) {
             return;
         }
-        $known = $this->knownResults((int) $open[0]['league_id']);
+        $known = KnownResults::league($this->db, (int) $open[0]['league_id']);
         $name = DataFiles::LEAGUES[$league][0];
         if (count($known) < self::MIN_LEAGUE_MATCHES) {
             $result['problems'][] = "$name: tahmin için yeterli geçmiş sonuç yok.";
@@ -98,16 +98,6 @@ final class FootballAnalysis
             ], $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
             $odds->attach((int) $m['id']);
         }
-    }
-
-    /** @return list<array{day: int, season: int, home: int, away: int, h: int, a: int}> Bilinen sonuçlar, eskiden yeniye */
-    private function knownResults(int $leagueId): array
-    {
-        return array_map(static fn (array $r): array => [
-            'day' => intdiv((int) strtotime($r['match_date'] . ' UTC'), 86400), 'season' => (int) substr($r['label'], 0, 4),
-            'home' => (int) $r['home_team_id'], 'away' => (int) $r['away_team_id'], 'h' => (int) $r['home_score_regular'], 'a' => (int) $r['away_score_regular'],
-        ], $this->db->rows("SELECT m.match_date, s.label, m.home_team_id, m.away_team_id, m.home_score_regular, m.away_score_regular
-            FROM matches m JOIN seasons s ON s.id = m.season_id WHERE s.league_id = ? AND m.status = 'finished' ORDER BY m.match_date, m.id", [$leagueId]));
     }
 
     /** @return array<int, int> Takım => bu sezon oynanmış ama sonucu gelmemiş maç sayısı */

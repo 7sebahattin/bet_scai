@@ -48,8 +48,8 @@ $totals = $evaluations['TOTAL'] ?? null;
     <h2><?= icon('performans', 44) ?>Bu tahminlere ne kadar güvenilir?</h2>
     <div class="row g-4">
         <div class="col-lg-6">
-            <p>Model <?= e($version['version']) ?>, bu sezonun <?= number($test['sample_size'], 0) ?> maçında sınandı. Her maç yalnızca o günden önceki sonuçlarla tahmin edildi.</p>
-            <p>Kazanma yüzdeleri gerçekleşenlere yakın çıktı. Ama tek maçta sapma büyüktür: beklenen fark, maçların yaklaşık üçte ikisinde gerçek farktan en çok 15 sayı uzaktaydı.</p>
+            <p>Model <?= e($version['version']) ?>, <?= e(date('d.m.Y', (int) strtotime($test['test_from']))) ?> - <?= e(date('d.m.Y', (int) strtotime($test['test_to']))) ?> arasındaki <?= number($test['sample_size'], 0) ?> maçta sınandı. Her maç yalnızca o günden önceki sonuçlarla tahmin edildi.</p>
+            <p>Tabloda ilk iki sütun birbirine ne kadar yakınsa kazanma yüzdeleri o kadar doğrudur. Tek maçta sapma büyüktür: beklenen farkın tipik hatası <?= number($test['calibration']['error'], 1) ?> sayı.</p>
             <p>Toplam sayı tahminleri zayıf: lig ortalamasını kullanmaktan yalnızca biraz daha iyi.</p>
             <p class="muted mb-0">Model sakatlıkları ve oynamayacak yıldızları bilmiyor. NBA'de bu bilgi maçı değiştirir; bahis şirketleri bunu oranlara yansıtır.</p>
         </div>

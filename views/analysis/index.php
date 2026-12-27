@@ -51,9 +51,9 @@ $result = $evaluations['1X2'] ?? null;
     <h2><?= icon('performans', 44) ?>Bu tahminlere ne kadar güvenilir?</h2>
     <div class="row g-4">
         <div class="col-lg-6">
-            <p>Model <?= e($version['version']) ?>, bu sezonun <?= number($result['sample_size'], 0) ?> maçında sınandı. Her maç yalnızca o günden önceki sonuçlarla tahmin edildi.</p>
-            <p>Yüzdeleri gerçekleşenlere yakın çıktı: tabloda ilk iki sütun birbirine ne kadar yakınsa model o kadar dürüsttür.</p>
-            <p>Yine de bahis şirketlerinin maç öncesi oranları aynı maçlarda modelden daha isabetliydi. Model sakatlık, kadro ve cezalıları bilmiyor. Tek başına kazanç sağlaması beklenmemeli.</p>
+            <p>Model <?= e($version['version']) ?>, <?= e(date('d.m.Y', (int) strtotime($result['test_from']))) ?> - <?= e(date('d.m.Y', (int) strtotime($result['test_to']))) ?> arasındaki <?= number($result['sample_size'], 0) ?> maçta sınandı. Her maç yalnızca o günden önceki sonuçlarla tahmin edildi.</p>
+            <p>Tabloda ilk iki sütun birbirine ne kadar yakınsa model o kadar dürüsttür.</p>
+            <p>Bahis şirketlerinin maç öncesi oranları, ilk sürümün sınavında modelden daha isabetliydi. Model sakatlık, kadro ve cezalıları bilmiyor. Tek başına kazanç sağlaması beklenmemeli.</p>
             <p class="muted mb-0">2.5 Alt / Üst tahminleri daha zayıf: geçmiş ortalamayı kullanmaktan yalnızca biraz daha iyi.</p>
         </div>
         <div class="col-lg-6"><div class="table-responsive"><table class="table">

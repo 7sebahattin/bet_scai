@@ -19,10 +19,4 @@ final class Navigation
         '/veri-kaynaklari' => ['Veri Kaynakları', 'kaynaklar'],
         '/ayarlar' => ['Ayarlar', 'ayarlar'],
     ];
-
-    /** Henüz geliştirilmemiş bölümler: yol => [faz, burada ne olacak] */
-    public const PLANNED = [
-        '/performans' => [6, 'Başarı oranı, ROI, Brier Score, Log Loss ve kalibrasyon.'],
-        '/modeller' => [6, 'Model sürümleri, test sonuçları ve sürüm onayı.'],
-    ];
 }

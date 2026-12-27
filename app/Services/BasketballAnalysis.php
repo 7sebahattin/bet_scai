@@ -28,11 +28,11 @@ final class BasketballAnalysis
     }
 
     /** @param string $date ABD günü @return array{matches: int, saved: int, started: int, problems: list<string>} */
-    public function run(int $userId, string $date, int $minimum): array
+    public function run(int $userId, string $date, int $minimum, bool $automatic = false): array
     {
         $version = $this->store->version('basketball');
-        return $this->db->transaction(function () use ($userId, $date, $minimum, $version): array {
-            $session = $this->store->open($userId, (int) $version['sport_id'], $date, ['leagues' => ['NBA'], 'min_probability' => $minimum / 100]);
+        return $this->db->transaction(function () use ($userId, $date, $minimum, $automatic, $version): array {
+            $session = $this->store->open($userId, (int) $version['sport_id'], $date, ['leagues' => ['NBA'], 'min_probability' => $minimum / 100] + ($automatic ? ['otomatik' => true] : []));
             $result = $this->analyse($date, $session, (int) $version['id'], $minimum / 100);
             $this->store->close($session, $result['matches']);
             return $result;
@@ -49,7 +49,7 @@ final class BasketballAnalysis
         if ($open === []) {
             return $result;
         }
-        $known = $this->knownResults();
+        $known = KnownResults::league($this->db, (int) $this->db->value("SELECT id FROM leagues WHERE code = 'NBA'"));
         if (count($known) < self::MIN_LEAGUE_MATCHES) {
             $result['problems'][] = 'NBA: tahmin için yeterli geçmiş sonuç yok. Veriler inince yeniden deneyin.';
             return $result;
@@ -110,16 +110,6 @@ final class BasketballAnalysis
     private static function unique(array $lines): array
     {
         return array_values(array_unique($lines, SORT_NUMERIC));
-    }
-
-    /** @return list<array{day: int, season: int, home: int, away: int, h: int, a: int}> Eskiden yeniye */
-    private function knownResults(): array
-    {
-        return array_map(static fn (array $r): array => [
-            'day' => intdiv((int) strtotime($r['match_date'] . ' UTC'), 86400), 'season' => (int) substr($r['label'], 0, 4),
-            'home' => (int) $r['home_team_id'], 'away' => (int) $r['away_team_id'], 'h' => (int) $r['home_score'], 'a' => (int) $r['away_score'],
-        ], $this->db->rows("SELECT m.match_date, s.label, m.home_team_id, m.away_team_id, m.home_score, m.away_score FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports q ON q.id = l.sport_id
-            WHERE q.code = 'basketball' AND m.status = 'finished' ORDER BY m.match_date, m.kickoff_at, m.id"));
     }
 
     /** @return array<int, true> O gün maçı olan takımlar; sonucu henüz gelmemiş maçlar da sayılır */

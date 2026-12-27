@@ -36,7 +36,7 @@ ozet 0 0 'değişmeyen dosya yüklenmez'
 cd "$g/depo"
 sed -i 's/Giriş yap/Giris yap/' views/auth/login.php
 mkdir app/Yeni; echo '<?php' >app/Yeni/Dosya.php
-rm views/planned.php public/assets/js/app.js
+rm views/update.php public/assets/js/app.js
 dagit || hata 'değişiklik yayını'
 ozet 2 2 'yalnızca fark gider'
 ayni 'değişiklik yayını'

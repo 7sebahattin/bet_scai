@@ -14,6 +14,7 @@ final class DashboardService
     {
         $db = App::db();
         (new BetService($db))->settle();
+        (new ResultService($db))->settle();
         $istanbul = new DateTimeZone('Europe/Istanbul');
         $today = new DateTimeImmutable('today', $istanbul);
         $utc = static fn (DateTimeImmutable $time): string => $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
@@ -26,7 +27,7 @@ final class DashboardService
 
         return [
             'bankroll' => $bankroll,
-            'analysesToday' => (int) $db->value('SELECT COUNT(*) FROM analysis_sessions WHERE started_at >= ? AND started_at < ?', $day),
+            'analysesToday' => (int) $db->value('SELECT COUNT(*) FROM analysis_sessions WHERE started_at >= ? AND started_at < ? AND filters NOT LIKE \'%"otomatik"%\'', $day),
             'predictionCount' => (int) $db->value('SELECT COUNT(DISTINCT match_id) FROM predictions'),
             'betCount' => (int) $db->value('SELECT COUNT(*) FROM bets'),
             'profitTotal' => $db->row($profit),

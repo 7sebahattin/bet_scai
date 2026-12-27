@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Football\DataFiles;
 use App\Football\SyncService;
 
 /** Verilerin kendiliğinden indirilmesi: hosting zamanlayıcısı app/otomatik.php dosyasını, açık sayfalar /otomatik adresini çağırır. */
@@ -11,6 +12,8 @@ final class Automation
 {
     /** İstek kayıtları bu kadar gün saklanır. */
     private const LOG_DAYS = 90;
+    private const ANALYSIS_HOURS = 3;
+    private const LAST_ANALYSIS = 'otomatik_analiz';
     private const LAST_RUN = 'otomatik_son_calisma';
 
     /** Zamanlayıcı turu. Süre dolunca durur, kalanını sonraki tur alır. @return array{done: int, failed: int, left: int} */
@@ -34,8 +37,43 @@ final class Automation
                 break;
             }
         } while (time() < $end);
-        (new BetService($db))->settle();
+        self::process($db);
+        $learning = new LearningService($db);
+        while ($learning->running() !== null && time() < $end) {
+            if ($learning->advance(max(1, min(30, $end - time())))['busy']) {
+                break; // Açık bir sayfa sürdürüyor
+            }
+        }
         return $total;
+    }
+
+    /** İnen sonuçları işler ve yaklaşan maçların tahminini günceller. */
+    public static function process(Database $db): void
+    {
+        (new BetService($db))->settle();
+        (new ResultService($db))->settle();
+        self::analyse($db);
+    }
+
+    /** Bir gün içinde başlayacak maçları 3 saatte bir kendiliğinden analiz eder; böylece başarı yalnızca seçilen değil bütün maçlarla ölçülür. */
+    private static function analyse(Database $db): void
+    {
+        $user = $db->value('SELECT id FROM users ORDER BY id LIMIT 1');
+        $before = gmdate('Y-m-d H:i:s', time() - self::ANALYSIS_HOURS * 3600);
+        $db->run('INSERT IGNORE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)', [self::LAST_ANALYSIS, '1', '2000-01-01 00:00:00']);
+        // Satırı güncelleyebilen istek analizi üstlenir, aynı anda gelen ikincisi atlar.
+        if ($user === false || $db->run('UPDATE app_settings SET updated_at = ? WHERE setting_key = ? AND updated_at < ?', [utc_now(), self::LAST_ANALYSIS, $before])->rowCount() === 0) {
+            return;
+        }
+        $dates = $db->rows("SELECT DISTINCT q.code AS sport, m.match_date FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports q ON q.id = l.sport_id
+            WHERE l.is_active = 1 AND m.status = 'scheduled' AND m.kickoff_at > ? AND m.kickoff_at <= ? ORDER BY m.match_date", [utc_now(), gmdate('Y-m-d H:i:s', time() + 86400)]);
+        foreach ($dates as $d) {
+            if ($d['sport'] === 'football') {
+                (new FootballAnalysis($db))->run((int) $user, $d['match_date'], array_keys(DataFiles::LEAGUES), ['market' => '', 'min_probability' => 0, 'otomatik' => true]);
+            } else {
+                (new BasketballAnalysis($db))->run((int) $user, $d['match_date'], 0, true);
+            }
+        }
     }
 
     /** Zamanlayıcı en son ne zaman çalıştı? UTC */
