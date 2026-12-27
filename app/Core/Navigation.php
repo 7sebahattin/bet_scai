@@ -14,6 +14,7 @@ final class Navigation
         '/tahminler' => ['Tahmin Geçmişi', 'tahminler'],
         '/bahisler' => ['Gerçek Bahislerim', 'bahisler'],
         '/kasa' => ['Kasa Yönetimi', 'kasa'],
+        '/sanal-kasa' => ['Sanal Kasa', 'sanal'],
         '/performans' => ['Performans Analizi', 'performans'],
         '/modeller' => ['Model Yönetimi', 'modeller'],
         '/veri-kaynaklari' => ['Veri Kaynakları', 'kaynaklar'],

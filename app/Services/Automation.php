@@ -53,6 +53,7 @@ final class Automation
         (new BetService($db))->settle();
         (new ResultService($db))->settle();
         self::analyse($db);
+        (new PaperService($db))->run();
         (new BackupService($db))->daily();
     }
 

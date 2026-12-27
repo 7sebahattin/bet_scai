@@ -33,7 +33,7 @@ bekle "$(yon /)" "$a/kurulum" 'hesap yokken kurulum açılır'
 bekle "$(gonder /kurulum access_key=yanlis username=yonetici "password=$s1" "password_repeat=$s1")" 422 'yanlış anahtar reddedilir'
 bekle "$(gonder /kurulum "access_key=$ANAHTAR" username=yonetici password=kisa password_repeat=kisa)" 422 'kısa şifre reddedilir'
 bekle "$(gonder /kurulum "access_key=$ANAHTAR" username=yonetici "password=$s1" "password_repeat=$s1")" 303 'hesap oluşur'
-for y in / /gunluk-analiz /futbol /basketbol /tahminler /bahisler /kasa /performans /modeller /veri-kaynaklari /ayarlar /assets/css/app.css; do
+for y in / /gunluk-analiz /futbol /basketbol /tahminler /bahisler /kasa /sanal-kasa /performans /modeller /veri-kaynaklari /ayarlar /assets/css/app.css; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/yok-boyle)" 404 'olmayan sayfa'
@@ -87,6 +87,11 @@ bekle "$(gonder '/bahisler/ekle?mac=1' mac=1 secim=TOTAL:OVER cizgi=2,5 oran=2 t
 istek "$a/bahisler?durum=sonuclanan" | grep '+15,00 ₺' >/dev/null || hata 'bahis sonuçlanmadı'
 bekle "$(gonder /bahisler bahis=1 sonuc=void)" 303 'bahis iadesi'
 istek $a/kasa | grep '1.515,00 ₺' >/dev/null || hata 'kasa son bakiye'
+bekle "$(gonder /sanal-kasa islem=yeniden kasa=5)" 422 'küçük sanal kasa'
+bekle "$(gonder /sanal-kasa islem=yeniden kasa=5.000)" 303 'sanal kasa yeniden başlar'
+istek $a/sanal-kasa | grep '5.000,00 ₺' >/dev/null || hata 'sanal kasa bakiyesi'
+bekle "$(gonder /sanal-kasa islem=durdur)" 303 'sanal kasa durur'
+istek $a/sanal-kasa | grep 'Yeniden oynat' >/dev/null || hata 'durdurulan sanal kasa'
 bekle "$(gonder /modeller islem=ara spor=futbol)" 303 'arama isteği'
 istek $a/modeller | grep 'Yeterli sonuç yok' >/dev/null || hata 'az veriyle arama uyarısı'
 bekle "$(HEDEF=/modeller/adim gonder /modeller x=1)" 200 'arama adımı'

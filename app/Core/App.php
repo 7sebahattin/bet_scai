@@ -12,6 +12,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\FootballController;
 use App\Controllers\ModelController;
 use App\Controllers\OddsController;
+use App\Controllers\PaperController;
 use App\Controllers\PerformanceController;
 use App\Controllers\SettingsController;
 use App\Controllers\SetupController;
@@ -124,6 +125,9 @@ final class App
         }
         if ($request->path === '/kasa') {
             return (new BankrollController())->handle($request);
+        }
+        if ($request->path === '/sanal-kasa') {
+            return (new PaperController())->handle($request);
         }
         if ($request->path === '/modeller') {
             return (new ModelController())->handle($request);

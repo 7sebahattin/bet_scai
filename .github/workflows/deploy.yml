@@ -59,6 +59,7 @@ jobs:
           php tests/oran_kasa_testi.php
           php tests/performans_testi.php
           php tests/yedek_testi.php
+          php tests/sanal_kasa_testi.php
           tests/uygulama_testi.sh
 
       - name: Dağıtım betiği testi
