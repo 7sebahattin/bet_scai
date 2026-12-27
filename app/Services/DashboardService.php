@@ -34,7 +34,7 @@ final class DashboardService
             'predictions' => (new PredictionService($db))->recent(8),
             'nbaPredictions' => (new BasketballService($db))->recent(5),
             'sources' => $db->rows('SELECT d.name, d.is_active, d.daily_limit, d.monthly_limit, d.per_minute_limit,
-                    (SELECT MAX(l.requested_at) FROM api_request_logs l WHERE l.data_source_id = d.id AND l.error_code IS NULL) AS last_success,
+                    (SELECT l.requested_at FROM api_request_logs l WHERE l.data_source_id = d.id AND l.error_code IS NULL ORDER BY l.requested_at DESC LIMIT 1) AS last_success,
                     (SELECT COALESCE(SUM(u.request_count), 0) FROM api_usage_daily u WHERE u.data_source_id = d.id AND u.usage_date = ?) AS used_today,
                     (SELECT COALESCE(SUM(u.credits_used), 0) FROM api_usage_daily u WHERE u.data_source_id = d.id AND u.usage_date >= ?) AS used_month
                 FROM data_sources d WHERE d.code NOT IN (\'manual\', \'football_data_uk\') ORDER BY d.id', [gmdate('Y-m-d'), gmdate('Y-m-01')]),
