@@ -115,6 +115,12 @@ final class BasketballService
         return array_column(array_map(self::decode(...), $this->db->rows(self::PREDICTION . 'AND m.match_date = ? ORDER BY m.kickoff_at, m.id', [$date])), null, 'id');
     }
 
+    /** @return array<int, array<string, mixed>> Başlamamış maçlar => tahmin */
+    public function upcoming(): array
+    {
+        return array_column(array_map(self::decode(...), $this->db->rows(self::PREDICTION . "AND m.status = 'scheduled' AND m.kickoff_at > ? ORDER BY m.kickoff_at, m.id", [utc_now()])), null, 'id');
+    }
+
     /** @return array<string, mixed>|null */
     public function prediction(int $matchId): ?array
     {

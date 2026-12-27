@@ -34,6 +34,7 @@ final class Automation
                 break;
             }
         } while (time() < $end);
+        (new BetService($db))->settle();
         return $total;
     }
 

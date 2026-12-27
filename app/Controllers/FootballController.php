@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
 use App\Football\DataFiles;
+use App\Odds\OddsBook;
 use App\Services\FootballService;
 use App\Services\PredictionService;
 
@@ -59,9 +60,11 @@ final class FootballController
     public function match(Request $request): Response
     {
         $match = $this->football->match((int) $request->query('id')) ?? throw new HttpException(404, 'Bu maç bulunamadı.');
+        $prediction = (new PredictionService(App::db()))->match((int) $match['id']);
+        $book = new OddsBook(App::db());
         return $this->page('football/match', $match['home'] . ' - ' . $match['away'], [
             'match' => $match,
-            'prediction' => (new PredictionService(App::db()))->match((int) $match['id']),
+            'prediction' => $prediction, 'odds' => $book->read([(int) $match['id'] => $prediction])[(int) $match['id']] ?? [], 'sites' => $book->manualNames(),
             'teams' => array_map(fn (int $id): array => [
                 'stats' => $this->football->teamStats($id, (int) $match['season_id'], $match['match_date']),
                 'matches' => $this->football->lastMatches($id, $match['match_date'], 5),

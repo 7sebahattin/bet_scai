@@ -5,9 +5,12 @@ namespace App\Core;
 
 use App\Controllers\AnalysisController;
 use App\Controllers\AuthController;
+use App\Controllers\BankrollController;
 use App\Controllers\BasketballController;
+use App\Controllers\BetController;
 use App\Controllers\DashboardController;
 use App\Controllers\FootballController;
+use App\Controllers\OddsController;
 use App\Controllers\SectionController;
 use App\Controllers\SettingsController;
 use App\Controllers\SetupController;
@@ -100,6 +103,18 @@ final class App
         if ($request->path === '/otomatik' && $request->method === 'POST') {
             Session::release();
             return Response::json((new SyncService(self::db()))->next());
+        }
+        if ($request->path === '/oranlar' && $request->method === 'POST') {
+            return (new OddsController())->save($request);
+        }
+        if ($request->path === '/bahisler') {
+            return (new BetController())->index($request);
+        }
+        if ($request->path === '/bahisler/ekle') {
+            return (new BetController())->add($request);
+        }
+        if ($request->path === '/kasa') {
+            return (new BankrollController())->handle($request);
         }
         if ($request->path === '/gunluk-analiz') {
             return (new AnalysisController())->daily($request);

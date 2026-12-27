@@ -1,0 +1,184 @@
+<?php
+declare(strict_types=1);
+
+/** Oran kaynağı, değer hesabı, gerçek bahisler ve kasa. Boş test veritabanı ister; bütün veriler uydurmadır. */
+require __DIR__ . '/ortak.php';
+
+use App\Basketball\NbaGame;
+use App\Basketball\NbaImporter;
+use App\Core\ApiKeys;
+use App\Core\Migrator;
+use App\Football\DataFiles;
+use App\Football\Downloader;
+use App\Football\FormatError;
+use App\Football\MatchData;
+use App\Football\MatchImporter;
+use App\Football\SyncService;
+use App\Odds\OddsBook;
+use App\Odds\OddsFiles;
+use App\Odds\OddsReader;
+use App\Odds\Value;
+use App\Services\BetService;
+use App\Services\PredictionStore;
+use App\Services\ValueService;
+
+$near = static fn (?float $a, float $b, float $e = 1e-6): bool => $a !== null && abs($a - $b) < $e;
+
+// Hesaplar (elle doğrulanabilir sayılar)
+$m = Value::market(['HOME' => 2.0, 'DRAW' => 4.0, 'AWAY' => 3.2]);
+check($near($m['margin'], 0.0625) && $near(array_sum($m['fair']), 1) && $near($m['fair']['HOME'], 0.5 / 1.0625), 'marj ve marjsız olasılık');
+check($near(Value::expected(0.55, 2.0), 0.10) && $near(Value::expected(0.45, 2.0, 0.10), 0.0), 'değer ve iade payı');
+check($near(Value::blend(0.6, 0.5), 0.55) && $near(Value::blend(0.45, 0.5, 0.10), 0.45), 'temkinli olasılık');
+foreach ([['1X2:HOME', 0, 2, 1, 'won'], ['1X2:DRAW', 0, 1, 1, 'won'], ['1X2:AWAY', 0, 2, 1, 'lost'], ['TOTAL:OVER', 2.5, 2, 1, 'won'], ['TOTAL:UNDER', 3, 2, 1, 'void'], ['TOTAL:UNDER', 2.5, 2, 1, 'lost'],
+    ['HANDICAP:HOME', -4.5, 100, 96, 'lost'], ['HANDICAP:HOME', -4, 100, 96, 'void'], ['HANDICAP:AWAY', 4.5, 100, 96, 'won'], ['HANDICAP:AWAY', 0, 100, 96, 'lost']] as [$code, $line, $h, $a, $expected]) {
+    check(Value::outcome($code, (float) $line, $h, $a) === $expected, "sonuç $code $line");
+}
+
+// Kaynağın yanıtı
+$offer = static fn (string $key, array $markets): array => ['key' => $key, 'title' => $key, 'markets' => $markets];
+$h2h = static fn (string $home, string $away, float $h, ?float $d, float $a): array => ['key' => 'h2h', 'outcomes' => array_values(array_filter([['name' => $away, 'price' => $a], ['name' => $home, 'price' => $h], $d === null ? null : ['name' => 'Draw', 'price' => $d]]))];
+$totals = static fn (float $line, float $over, float $under): array => ['key' => 'totals', 'outcomes' => [['name' => 'Over', 'price' => $over, 'point' => $line], ['name' => 'Under', 'price' => $under, 'point' => $line]]];
+$spreads = static fn (string $home, string $away, float $line, float $h, float $a): array => ['key' => 'spreads', 'outcomes' => [['name' => $home, 'price' => $h, 'point' => $line], ['name' => $away, 'price' => $a, 'point' => -$line]]];
+$event = static fn (string $home, string $away, int $start, array $bookmakers): array => ['id' => 'x', 'commence_time' => gmdate('Y-m-d\TH:i:s\Z', $start), 'home_team' => $home, 'away_team' => $away, 'bookmakers' => $bookmakers];
+$soon = time() + 5 * 3600;
+$football = [
+    $event('Brighton and Hove Albion', 'Tottenham Hotspur', $soon, [
+        $offer('pinnacle', [$h2h('Brighton and Hove Albion', 'Tottenham Hotspur', 2.0, 3.6, 3.8), $totals(2.75, 1.9, 1.95)]),
+        $offer('a', [$h2h('Brighton and Hove Albion', 'Tottenham Hotspur', 2.1, 3.5, 3.7), $totals(2.5, 1.8, 2.0)]),
+        $offer('b', [$h2h('Brighton and Hove Albion', 'Tottenham Hotspur', 2.2, 3.4, 3.6), $totals(2.5, 1.9, 1.9)]),
+        $offer('c', [$totals(2.5, 1.7, 2.1), ['key' => 'h2h', 'outcomes' => [['name' => 'Draw', 'price' => 3]]]]),
+        $offer('betfair_ex_eu', [$h2h('Brighton and Hove Albion', 'Tottenham Hotspur', 9, 9, 9), ['key' => 'h2h_lay', 'outcomes' => []]]),
+    ]),
+    $event('Leeds United', 'Bilinmeyen FC', $soon, [$offer('pinnacle', [$h2h('Leeds United', 'Bilinmeyen FC', 2, 3, 4)])]),
+];
+$quotes = OddsReader::events(json_encode($football), true)[0]['quotes'];
+check(count($quotes) === 3 && $quotes[0] === ['bookmaker' => 'pinnacle', 'market' => '1X2', 'line' => 0.0, 'odds' => ['AWAY' => 3.8, 'HOME' => 2.0, 'DRAW' => 3.6]], 'Pinnacle oranı, 2,5 dışı çizgi alınmaz');
+check($quotes[1]['bookmaker'] === 'AVG' && $near($quotes[1]['odds']['HOME'], 2.1) && $near($quotes[2]['odds']['OVER'], 1.8), 'ortalama: eksik market ve borsa sayılmaz');
+$nba = [$event('Los Angeles Clippers', 'Philadelphia 76ers', $soon, [
+    $offer('pinnacle', [$h2h('Los Angeles Clippers', 'Philadelphia 76ers', 1.6, null, 2.45), $spreads('Los Angeles Clippers', 'Philadelphia 76ers', -4, 1.95, 1.93), $totals(221.5, 1.9, 1.95)]),
+    $offer('a', [$spreads('Los Angeles Clippers', 'Philadelphia 76ers', -4.5, 2.0, 1.8)]), $offer('b', [$spreads('Los Angeles Clippers', 'Philadelphia 76ers', -4.5, 1.9, 1.9)]), $offer('c', [$spreads('Los Angeles Clippers', 'Philadelphia 76ers', -4.5, 1.95, 1.85)]),
+])];
+$quotes = OddsReader::events(json_encode($nba), false)[0]['quotes'];
+check(array_column($quotes, 'line') === [0.0, -4.0, -4.5, 221.5] && $near($quotes[2]['odds']['HOME'], 1.95), 'NBA: kazanan ile handikap ayrı, ortalama en yaygın çizgide');
+check(rejects(static fn () => OddsReader::events('{"message":"x"}', true)) && OddsReader::events('[]', true) === [], 'bozuk yanıt reddedilir');
+
+// Eşleştirme ve kredi
+(new Migrator($db, __DIR__ . '/../database/migrations'))->migrate();
+$season = DataFiles::currentSeason();
+$at = static fn (int $time): string => gmdate('Y-m-d H:i:s', $time);
+$pair = static fn (int $round, string $h, string $a, int $time, ?int $hs = null, ?int $as = null): MatchData => new MatchData($round, $h, $a, gmdate('Y-m-d', $time), $at($time), true, $hs, $as);
+(new MatchImporter($db))->import([$pair(20, 'Brighton & Hove Albion FC', 'Tottenham Hotspur FC', $soon), $pair(20, 'Leeds United FC', 'Everton FC', $soon), $pair(38, 'Tottenham Hotspur FC', 'Brighton & Hove Albion FC', $soon + 90 * 86400)], 'openfootball', 'E0', $season);
+(new NbaImporter($db))->import([new NbaGame(1, gmdate('Y-m-d', $soon), $at($soon), ['id' => 13, 'name' => 'LA Clippers', 'conference' => 'West'], ['id' => 23, 'name' => 'Philadelphia 76ers', 'conference' => 'East'], 'scheduled', false, null, null, null, null)], $season);
+$football_match = (int) $db->value("SELECT m.id FROM matches m JOIN teams t ON t.id = m.home_team_id WHERE t.name = 'Brighton'");
+$nba_match = (int) $db->value("SELECT m.id FROM matches m JOIN teams t ON t.id = m.home_team_id WHERE t.name = 'LA Clippers'");
+$fake = new class () extends Downloader {
+    /** @var list<array{string, list<string>}> */
+    public array $calls = [];
+    /** @var array<string, string> */
+    public array $answers = [];
+    public int $left = 480;
+
+    public function get(string $url, array $headers = []): string
+    {
+        $this->calls[] = [$url, $headers];
+        $cost = str_contains($url, 'spreads') ? 3 : 2;
+        $this->left -= $cost;
+        $this->responseHeaders = ['x-requests-last' => (string) $cost, 'x-requests-remaining' => (string) $this->left];
+        return $this->answers[explode('/', (string) parse_url($url, PHP_URL_PATH))[3]];
+    }
+};
+$fake->answers = ['soccer_epl' => json_encode($football), 'basketball_nba' => json_encode($nba)];
+$records = static fn (): array => array_column($db->rows('SELECT * FROM data_files'), null, 'file_key');
+ApiKeys::$directory = sys_get_temp_dir() . '/bet-anahtar-' . bin2hex(random_bytes(4));
+mkdir(ApiKeys::$directory);
+check(OddsFiles::due($db, []) === [], 'anahtarsız istek yok');
+ApiKeys::set(OddsFiles::SOURCE, 'gizli-deneme-anahtari');
+check(array_diff_key(['oran-E0' => 1, 'oran-NBA' => 1], $files = OddsFiles::due($db, [])) === [] && count($files) === 2, 'yalnızca yakında maçı olan ligler');
+$db->run("UPDATE data_sources SET is_active = (code = 'odds_api')");
+$sync = new SyncService($db, $fake, 0);
+// Öteki dosyalar alınmış sayılsın
+foreach ($sync->due() as $key => $f) {
+    if ($f['source'] !== OddsFiles::SOURCE) {
+        $db->run('INSERT INTO data_files (file_key, data_source_id, imported_at) SELECT ?, id, ? FROM data_sources WHERE code = ?', [$key, utc_now(), $f['source']]);
+    }
+}
+// Aynı saatte başlayan liglerin sırası önemsiz; önce futbol istensin
+$db->run('UPDATE matches SET kickoff_at = kickoff_at + INTERVAL 1 MINUTE WHERE id = ?', [$nba_match]);
+$step = $sync->next();
+check($step['ok'] && str_contains($step['message'], '1 maçın oranı kaydedildi. Eşleşmeyen: Leeds United - Bilinmeyen FC'), 'maç eşleşir, bilinmeyen takım bildirilir: ' . $step['message']);
+check(str_contains($sync->next()['message'], '1 maçın') && $sync->next()['done'] && count($fake->calls) === 2, 'aynı oran sekiz saat dolmadan istenmez');
+check($fake->calls[0][1] === ['x-api-key: gizli-deneme-anahtari'] && !str_contains($fake->calls[0][0], 'gizli') && !str_contains(json_encode($db->rows('SELECT * FROM api_request_logs')), 'gizli'), 'anahtar yalnızca başlıkta');
+check(OddsFiles::remaining($db) === 475 && (int) $db->value('SELECT SUM(credits_used) FROM api_usage_daily') === 5, 'kalan kredi');
+$db->run("UPDATE data_files SET imported_at = '2000-01-01' WHERE file_key LIKE 'oran-%'");
+$db->run('UPDATE api_usage_daily SET remaining_reported = 1');
+check(OddsFiles::due($db, $records()) === [], 'kredi yetmezse istek yok');
+$db->run('UPDATE api_usage_daily SET remaining_reported = 400, credits_used = 400');
+check(OddsFiles::due($db, $records()) === [], 'günlük pay dolunca beklenir');
+
+// Tahmin ve değer
+$db->run("INSERT INTO users (username, password_hash, created_at) VALUES ('test', 'x', ?)", [utc_now()]);
+$user = (int) $db->pdo->lastInsertId();
+$store = new PredictionStore($db);
+$version = $store->version('football');
+$session = $store->open($user, (int) $version['sport_id'], gmdate('Y-m-d'), []);
+$store->save($session, (int) $version['id'], $football_match, [['1X2:HOME', 0.0, 0.55], ['1X2:DRAW', 0.0, 0.25], ['1X2:AWAY', 0.0, 0.20], ['TOTAL:OVER', 2.5, 0.5], ['TOTAL:UNDER', 2.5, 0.5]], 'medium', 0, '{}', '{}');
+$book = new OddsBook($db);
+$read = static fn (int $id): array => $book->read([$id => $book->prediction($id)])[$id];
+$groups = $read($football_match);
+check(array_column($groups, 'code') === ['AVG', 'pinnacle', 'AVG'], 'oran takımları');
+$home = $groups[0]['options']['HOME'];
+$fair = 0.5 / (0.5 + 1 / 3.6 + 1 / 3.8);
+check($near($home['ev'], 0.55 * 2.1 - 1) && $near($home['market'], $fair) && $near($home['safe_ev'], (0.55 + $fair) / 2 * 2.1 - 1), 'değer modelden, temkinli değer Pinnacle ile');
+$book->attach($football_match);
+$stored = $db->row("SELECT p.* FROM predictions p JOIN market_selections x ON x.id = p.market_selection_id WHERE p.match_id = ? AND x.code = 'HOME'", [$football_match]);
+check($near((float) $stored['expected_value'], 0.155) && $near((float) $stored['offered_odds'], 2.1), 'tahmine ilk oran yazılır');
+$book->save($football_match, $book->manualBookmaker('Sitem'), '1X2', 0.0, ['HOME' => 2.4], 'manual');
+$book->attach($football_match);
+check($book->manualBookmaker(' sitem') === $book->manualBookmaker('Sitem') && $book->manualNames() === ['Sitem'], 'bahis sitesi bir kez kaydedilir');
+$groups = $read($football_match);
+check($groups[0]['is_manual'] && $groups[0]['margin'] === null && $groups[0]['options']['HOME']['fair'] === null && $near($groups[0]['options']['HOME']['market'], $fair), 'eksik markette marj yok, piyasa Pinnacle');
+check((float) $db->value('SELECT offered_odds FROM predictions WHERE id = ?', [$stored['id']]) === 2.1, 'yazılan oran değişmez');
+$book->save($football_match, 'AVG', '1X2', 0.0, ['HOME' => 1.9, 'DRAW' => 3.7, 'AWAY' => 4.0], 'odds_api');
+check($read($football_match)[1]['options']['HOME']['odds'] === 1.9, 'son oran geçerlidir');
+$filters = ['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => 0];
+$found = (new ValueService($db))->find($filters);
+check($found['matches'] === 1 && $found['priced'] === 1 && array_column($found['rows'], 'odds') === [2.4, 2.0], 'değer listesi: elle girilen oran öncelikli');
+check((new ValueService($db))->find(['en_cok' => 2.3, 'deger' => -100] + $filters)['rows'][0]['side'] === 'UNDER', 'oran sınırı');
+
+// NBA olasılıkları
+$p = ['features' => ['margin' => 4.0, 'sd_margin' => 14.4, 'total' => 221.5, 'sd_total' => 18.7, 'home_win' => 0.61]];
+$h = OddsBook::model($p, 'HANDICAP', 'HOME', -4.0);
+$a = OddsBook::model($p, 'HANDICAP', 'AWAY', 4.0);
+check($near($h['win'], $a['win'], 1e-6) && $h['push'] > 0.02 && $near($h['win'] + $a['win'] + $h['push'], 1) && $near(OddsBook::model($p, 'TOTAL', 'OVER', 221.5)['win'], 0.5), 'NBA çizgileri');
+check(OddsBook::label('HANDICAP', 'AWAY', 4.5, 'A', 'B') === 'B +4,5' && OddsBook::label('HANDICAP', 'HOME', 0.0, 'A', 'B') === 'A kazanır' && OddsBook::label('TOTAL', 'UNDER', 221.0, 'A', 'B') === '221 Alt', 'seçenek adları');
+$away = array_find($book->read([$nba_match => null])[$nba_match], static fn (array $g): bool => $g['line'] === -4.5);
+check($away['options']['AWAY']['line'] === 4.5 && $away['options']['AWAY']['ev'] === null, 'deplasman çizgisi ters işaretli, tahminsiz değer yok');
+
+// Kasa ve bahisler
+$bets = new BetService($db);
+$match = $bets->match($football_match);
+check($bets->add($match, '1X2:HOME', null, 2.4, 10.0, '') !== null, 'kasasız bahis yok');
+check($bets->open($user, 100.0, 200.0) !== null && $bets->open($user, 1000.0, 10.0) === null && $bets->open($user, 5.0, 1.0) !== null, 'kasa bir kez açılır');
+$balance = static fn (): float => (float) $bets->bankroll()['balance'];
+check($bets->add($match, '1X2:HOME', null, 2.4, 1000.01, '') !== null && $bets->add($match, 'HANDICAP:HOME', 0.0, 2.0, 1.0, '') !== null && $bets->add($match, 'TOTAL:OVER', 2.25, 2.0, 1.0, '') !== null && $bets->add($match, '1X2:HOME', null, 1.0, 1.0, '') !== null, 'geçersiz bahisler');
+check($bets->add($match, '1X2:HOME', 7.0, 2.4, 10.0, 'Sitem') === null && $bets->add($match, 'TOTAL:UNDER', 2.5, 2.05, 20.0, '') === null && $bets->add($match, 'TOTAL:OVER', 3.0, 3.0, 5.0, '') === null, 'bahis eklenir');
+check($near($balance(), 965.0) && $near((float) $bets->bankroll()['waiting'], 35.0), 'tutar kasadan düşer');
+$rows = $bets->bets(false, 1)['rows'];
+check($near((float) $rows[0]['model_probability'], 0.55) && $rows[0]['prediction_id'] !== null && $rows[0]['bookmaker'] === 'Sitem' && (float) $rows[0]['line_value'] === 0.0 && $rows[2]['model_probability'] === null, 'model olasılığı not edilir');
+check($bets->settle() === 0, 'maç bitmeden sonuçlanmaz');
+$db->run("UPDATE matches SET status = 'finished', home_score = 3, away_score = 0, home_score_regular = 2, away_score_regular = 1 WHERE id = ?", [$football_match]);
+check($bets->settle() === 3 && $bets->settle() === 0, 'maç bitince bir kez sonuçlanır');
+check($near($balance(), 965 + 24 + 0 + 5) && array_column($db->rows('SELECT status FROM bets ORDER BY id'), 'status') === ['won', 'lost', 'void'], 'kazanan, kaybeden, iade');
+$s = $bets->summary();
+check($s['count'] === 2 && $s['won'] === 1 && $near($s['profit'], -6.0) && $near($s['roi'], -0.2) && $near($s['expected'], 1.05) && $s['error'] > 0, 'özet: iade sayılmaz');
+$first = (int) $rows[0]['id'];
+check($bets->setStatus($first, 'lost') && $near($balance(), 970.0) && !$bets->setStatus($first, 'lost') && $bets->setStatus($first, 'void') && $near($balance(), 980.0), 'düzeltme farkı işler');
+check($bets->transfer(false, 980.01, '') !== null && $bets->transfer(false, 80.0, 'çekim') === null && $bets->transfer(true, 50.5, '') === null && $near($balance(), 950.5), 'para ekleme ve çekme');
+$moves = $bets->transactions((int) $bets->bankroll()['id'], 50);
+check($near((float) $moves[0]['balance_after'], 950.5) && $near(array_sum(array_column($moves, 'amount')), 950.5) && end($moves)['type'] === 'opening', 'hareketler bakiyeyi verir');
+check((int) $db->value('SELECT COUNT(*) FROM predictions') === 5, 'bahisler tahminlere karışmaz');
+
+unlink(ApiKeys::$directory . '/bet-anahtarlar.php');
+rmdir(ApiKeys::$directory);
+wipe($db);
+echo "Tüm oran ve kasa testleri geçti.\n";

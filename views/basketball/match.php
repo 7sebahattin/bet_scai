@@ -14,6 +14,7 @@ $teamLink = static fn (string $side): string => '<a href="/basketbol/takim?id=' 
 <?php if ($prediction !== null): require __DIR__ . '/prediction.php'; elseif ($match['status'] === 'scheduled' && $match['match_date'] >= App\Basketball\NbaFiles::today()): ?>
 <p><a class="btn btn-main" href="/gunluk-analiz?spor=basketbol&amp;tarih=<?= e($match['match_date']) ?>">Bu gecenin maçlarını analiz et</a></p>
 <?php endif; ?>
+<?php $football = false; require __DIR__ . '/../odds/panel.php'; ?>
 <div class="row g-4">
     <div class="col-12"><section class="panel"><h2><?= icon('performans', 44) ?>Bu sezon, maçtan önce</h2>
         <dl class="versus"><?php [$h, $a] = [$teams['home']['stats'], $teams['away']['stats']]; ?>

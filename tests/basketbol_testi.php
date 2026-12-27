@@ -137,7 +137,7 @@ $before = count($fake->calls);
 $step = $paced->next();
 check($step['wait'] > 5 && $step['wait'] <= 13 && count($fake->calls) === $before, 'dakikada beş istek sınırı için beklenir');
 $fake->answer = static fn (string $url): string => throw new DownloadError('Kaynak, API anahtarını kabul etmedi.', 'HTTP_401', 401);
-check($sync->checkNbaKey('yanlis') === 'Kaynak, API anahtarını kabul etmedi.' && $nba($sync->due()) === [], 'geçersiz anahtarla istek sürmez');
+check($sync->checkKey(NbaFiles::SOURCE, 'yanlis') === 'Kaynak, API anahtarını kabul etmedi.' && $nba($sync->due()) === [], 'geçersiz anahtarla istek sürmez');
 
 // Tahmin
 wipe($db);

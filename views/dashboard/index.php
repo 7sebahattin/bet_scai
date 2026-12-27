@@ -11,7 +11,7 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
             <p class="stage-value"><?= e(money($bankroll['balance'], $currency)) ?></p>
         <?php else: ?>
             <p class="stage-value">Açılmadı</p>
-            <p>Başlangıç kasanızı Faz 5'te Kasa Yönetimi bölümünden gireceksiniz.</p>
+            <p><a href="/kasa">Kasa Yönetimi'nden başlangıç kasanızı girin</a></p>
         <?php endif; ?>
     </div>
     <div class="balls" aria-hidden="true"><?= icon('futbol', 150) ?><?= icon('basketbol', 190) ?></div>

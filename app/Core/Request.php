@@ -45,6 +45,16 @@ final class Request
         return is_string($value) ? $value : '';
     }
 
+    /** Türkçe yazılmış sayı: "2,10" veya "2.10". $money ise "1.500" bin beş yüzdür. */
+    public function decimal(string $key, bool $money = false): ?float
+    {
+        $text = str_replace([' ', '₺'], '', trim($this->input($key) !== '' ? $this->input($key) : $this->query($key)));
+        if (str_contains($text, ',') || ($money && preg_match('/^\d{1,3}(\.\d{3})+$/D', $text) === 1)) {
+            $text = str_replace(['.', ','], ['', '.'], $text);
+        }
+        return preg_match('/^[+-]?\d{1,9}(\.\d+)?$/D', $text) === 1 ? (float) $text : null;
+    }
+
     public function wantsJson(): bool
     {
         return $this->json;

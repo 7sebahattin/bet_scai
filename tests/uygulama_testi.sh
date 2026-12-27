@@ -53,9 +53,31 @@ for y in "/gunluk-analiz?tarih=$gun" '/gunluk-analiz?tarih=bozuk&olasilik=9' '/t
 done
 for y in '/basketbol?bolum=siralama' '/gunluk-analiz?spor=basketbol' '/gunluk-analiz?tarih=%00' '/gunluk-analiz?spor=basketbol&tarih=%00' '/tahminler?spor=basketbol&durum=sonuclanan'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/basketbol/mac?id=1")" 404 'futbol maçı basketbol sayfasında açılmaz'
-bekle "$(gonder /veri-kaynaklari islem=nba-anahtari anahtar=kisa)" 422 'bozuk NBA anahtarı reddedilir'
-bekle "$(gonder /veri-kaynaklari islem=nba-anahtari anahtar=deneme-anahtari-123456)" 422 'denenemeyen NBA anahtarı kaydedilmez'
+bekle "$(gonder /veri-kaynaklari islem=anahtar kaynak=manual anahtar=deneme-anahtari-123456)" 422 'bilinmeyen kaynağın anahtarı reddedilir'
+for k in balldontlie odds_api; do
+  bekle "$(gonder /veri-kaynaklari islem=anahtar kaynak=$k anahtar=kisa)" 422 "bozuk anahtar reddedilir: $k"
+  bekle "$(gonder /veri-kaynaklari islem=anahtar kaynak=$k anahtar=deneme-anahtari-123456)" 422 "denenemeyen anahtar kaydedilmez: $k"
+done
 [ ! -e "$g/bet-anahtarlar.php" ] || hata 'denenemeyen anahtar kaydedildi'
+
+# Oranlar, kasa ve bahisler (2 numaralı maç 60 gün sonra)
+bekle "$(yon '/bahisler/ekle?mac=2')" "$a/kasa" 'kasasız bahis kasaya yönlendirir'
+bekle "$(gonder /kasa islem=ac kasa=abc birim=10)" 422 'bozuk tutar'
+bekle "$(gonder /kasa islem=ac kasa=1.500 birim=15,00)" 303 'kasa açılır'
+istek $a/kasa | grep '1.500,00 ₺' >/dev/null || hata 'kasa bakiyesi'
+bekle "$(HEDEF=/oranlar gonder '/futbol/mac?id=2' mac=2 oran_1x2_home=2,10 oran_1x2_draw=3.4 oran_1x2_away=3,60 'site=<b>Site')" 303 'oran kaydı'
+istek "$a/futbol/mac?id=2" | grep '&lt;b&gt;Site' >/dev/null || hata 'oran görünmüyor'
+bekle "$(HEDEF=/oranlar gonder '/futbol/mac?id=2' mac=1 oran_1x2_home=2)" 303 'başlamış maça oran'
+istek "$a/futbol/mac?id=1" | grep 'oran girilemez' >/dev/null || hata 'başlamış maç uyarısı'
+bekle "$(gonder '/bahisler/ekle?mac=2' mac=2 secim=1X2:HOME oran=2,10 tutar=5000)" 422 'kasadan büyük bahis'
+bekle "$(gonder '/bahisler/ekle?mac=2' mac=2 secim=1X2:HOME oran=2,10 tutar=30)" 303 'bahis kaydı'
+istek $a/bahisler | grep 'üzerinde' >/dev/null || hata 'birim uyarısı'
+bekle "$(gonder '/bahisler/ekle?mac=1' mac=1 secim=TOTAL:OVER cizgi=2,5 oran=2 tutar=15)" 303 'bitmiş maçın bahsi'
+istek "$a/bahisler?durum=sonuclanan" | grep '+15,00 ₺' >/dev/null || hata 'bahis sonuçlanmadı'
+bekle "$(gonder /bahisler bahis=1 sonuc=void)" 303 'bahis iadesi'
+istek $a/kasa | grep '1.515,00 ₺' >/dev/null || hata 'kasa son bakiye'
+for y in /kasa '/gunluk-analiz?spor=deger' '/gunluk-analiz?spor=deger&en_az=1,5&deger=-100&tur=futbol'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
+
 php "$g/bet_app/app/otomatik.php" | grep 'güncellemesi bekliyor' >/dev/null && hata 'zamanlayıcı göç bekliyor sandı'
 istek "$a/veri-kaynaklari" | grep 'Zamanlayıcı en son' >/dev/null || hata 'zamanlayıcı kaydı görünmüyor'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/otomatik)" 419 'jetonsuz otomatik istek reddedilir'
@@ -78,7 +100,7 @@ rm "$goc"
 sinif="$g/bet_app/app/Controllers/SectionController.php"
 cp "$sinif" "$g/yedek"
 echo '<?php ini_set("memory_limit", "8M"); ob_start(); echo "yarım"; $x = str_repeat("x", 20000000);' >"$sinif"
-bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/kasa)" 500 'bellek hatası'
+bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/performans)" 500 'bellek hatası'
 grep -q '^<!doctype html>.*sınırlarını aştı' "$g/yanit" || hata 'bellek hatası açıklaması'
 cp "$g/yedek" "$sinif"
 rm "$log"

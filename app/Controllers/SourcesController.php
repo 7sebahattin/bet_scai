@@ -13,6 +13,7 @@ use App\Core\View;
 use App\Football\DataFiles;
 use App\Football\SyncService;
 use App\Football\TeamDirectory;
+use App\Odds\OddsFiles;
 use App\Security\Session;
 use App\Services\Automation;
 use App\Services\BasketballService;
@@ -33,12 +34,13 @@ final class SourcesController
                 }
                 Session::flash('Takım eşleştirildi. Maçları sonraki güncellemede tamamlanır.');
                 return Response::redirect('/veri-kaynaklari');
-            case 'nba-anahtari':
-                $error = $this->saveNbaKey(trim($request->input('anahtar')));
+            case 'anahtar':
+                $source = $request->input('kaynak');
+                $error = $this->saveKey($source, trim($request->input('anahtar')));
                 if ($error !== null) {
                     return $this->page($error);
                 }
-                Session::flash('Anahtar çalışıyor ve kaydedildi. NBA maçları kendiliğinden inecek.');
+                Session::flash('Anahtar çalışıyor ve kaydedildi. ' . ($source === NbaFiles::SOURCE ? 'NBA maçları' : 'Oranlar') . ' kendiliğinden inecek.');
                 return Response::redirect('/veri-kaynaklari');
             default:
                 throw new HttpException(400, 'Geçersiz istek.');
@@ -63,18 +65,21 @@ final class SourcesController
         return null;
     }
 
-    private function saveNbaKey(#[\SensitiveParameter] string $key): ?string
+    private function saveKey(string $source, #[\SensitiveParameter] string $key): ?string
     {
+        if (!in_array($source, [NbaFiles::SOURCE, OddsFiles::SOURCE], true)) {
+            return 'Geçersiz kaynak.';
+        }
         if (preg_match('/^[A-Za-z0-9_-]{16,100}$/', $key) !== 1) {
-            return 'Anahtarı balldontlie hesabınızdan kopyalayıp eksiksiz yapıştırın.';
+            return 'Anahtarı kaynağın size verdiği yerden kopyalayıp eksiksiz yapıştırın.';
         }
         $db = App::db();
-        $error = (new SyncService($db))->checkNbaKey($key);
+        $error = (new SyncService($db))->checkKey($source, $key);
         if ($error !== null) {
             return $error . ' Anahtar kaydedilmedi.';
         }
-        ApiKeys::set(NbaFiles::SOURCE, $key);
-        $db->run('UPDATE data_files f JOIN data_sources d ON d.id = f.data_source_id SET f.failed_at = NULL WHERE d.code = ?', [NbaFiles::SOURCE]);
+        ApiKeys::set($source, $key);
+        $db->run('UPDATE data_files f JOIN data_sources d ON d.id = f.data_source_id SET f.failed_at = NULL WHERE d.code = ?', [$source]);
         return null;
     }
 
@@ -96,6 +101,8 @@ final class SourcesController
                 WHERE p.code = 'football' AND l.is_active = 1 AND m.status = 'finished' AND s.label <> ?", [$label]),
             'nba' => (new BasketballService($db))->status($label),
             'hasNbaKey' => ApiKeys::get(NbaFiles::SOURCE) !== null,
+            'hasOddsKey' => ApiKeys::get(OddsFiles::SOURCE) !== null, 'credits' => OddsFiles::remaining($db),
+            'lastOdds' => $db->value("SELECT MAX(o.captured_at) FROM odds_snapshots o JOIN data_sources d ON d.id = o.data_source_id WHERE d.code = 'odds_api'") ?: null,
             'lastRun' => Automation::lastRun($db),
             'command' => Automation::command(),
             'lastUpdate' => $db->value('SELECT MAX(imported_at) FROM data_files'),

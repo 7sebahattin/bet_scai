@@ -34,10 +34,15 @@
     <h2><?= icon('basketbol', 44) ?>NBA anahtarı</h2>
     <?php if ($hasNbaKey): ?><p>Anahtar kayıtlı. NBA maçları kendiliğinden iniyor.</p><details><summary>Anahtarı değiştir</summary><?php else: ?>
     <p>NBA verileri için ücretsiz bir anahtar gerekir. <a href="https://app.balldontlie.io/" rel="noreferrer">balldontlie.io</a> adresinde ücretsiz hesap açın, size verilen anahtarı buraya yapıştırın. Ücretli deneme veya kart bilgisi gerekmez.</p><?php endif; ?>
-    <form method="post" action="/veri-kaynaklari" class="copy" autocomplete="off"><?= csrf_field() ?><input type="hidden" name="islem" value="nba-anahtari">
-        <label class="visually-hidden" for="anahtar">balldontlie anahtarı</label><input class="form-control" type="password" id="anahtar" name="anahtar" autocomplete="off" required placeholder="Anahtar"><button class="btn btn-quiet">Kaydet</button></form>
-    <p class="muted small mt-2 mb-0">Anahtar sunucuda, web klasörünün dışındaki bir dosyada durur. Veritabanına ve günlüklere yazılmaz.</p>
+    <?php $source = 'balldontlie'; require __DIR__ . '/key_form.php'; ?>
     <?php if ($hasNbaKey): ?></details><?php endif; ?>
+</section>
+<section class="panel mb-4" id="oranlar">
+    <h2><?= icon('bahisler', 44) ?>Oran anahtarı</h2>
+    <?php if ($hasOddsKey): ?><p>Anahtar kayıtlı. Maçına 24 saatten az kalan liglerin oranları kendiliğinden iniyor. Bu ay <?= $credits ?> kredi kaldı<?= $lastOdds === null ? '' : ', son oran ' . e(local_time($lastOdds)) ?>.</p><details><summary>Anahtarı değiştir</summary><?php else: ?>
+    <p>İsteğe bağlı. <a href="https://the-odds-api.com/" rel="noreferrer">the-odds-api.com</a> adresinde ücretsiz (Starter) planı seçin, e-postanıza gelen anahtarı buraya yapıştırın. Pinnacle ve piyasa ortalaması oranları iner, modelle karşılaştırılır. Anahtar olmadan da oranları maç sayfasından elle yazabilirsiniz.</p><?php endif; ?>
+    <?php $source = 'odds_api'; require __DIR__ . '/key_form.php'; ?>
+    <?php if ($hasOddsKey): ?></details><?php endif; ?>
 </section>
 <?php if ($failures !== []): ?>
 <section class="panel mb-4">
@@ -71,7 +76,8 @@
             <div><dt>Bu sezonun sonuçları ve saatleri</dt><dd><a href="https://www.thesportsdb.com/" rel="noreferrer">TheSportsDB</a></dd></div>
             <div><dt>NBA</dt><dd><a href="https://www.balldontlie.io/" rel="noreferrer">balldontlie</a></dd></div>
             <div><dt>Geçmiş sezonlar ve program</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a></dd></div>
+            <div><dt>Karşılaştırma oranları</dt><dd><a href="https://the-odds-api.com/" rel="noreferrer">The Odds API</a></dd></div>
         </dl>
-        <p class="muted mb-0">Üçü de ücretsiz kullanılır. NBA için kendi ücretsiz anahtarınız gerekir.</p>
+        <p class="muted mb-0">Hepsi ücretsiz kullanılır. NBA ve oranlar için kendi ücretsiz anahtarınız gerekir.</p>
     </section></div>
 </div>

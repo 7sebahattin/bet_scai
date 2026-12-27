@@ -11,6 +11,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
 use App\Football\DataFiles;
+use App\Odds\OddsBook;
 use App\Prediction\NbaModel;
 use App\Security\Auth;
 use App\Security\Session;
@@ -60,6 +61,7 @@ final class BasketballController
     {
         $match = $this->basketball->match((int) $request->query('id')) ?? throw new HttpException(404, 'Bu maç bulunamadı.');
         $prediction = $this->basketball->prediction((int) $match['id']);
+        $book = new OddsBook(App::db());
         $lines = null;
         if ($prediction !== null) {
             $f = $prediction['features'];
@@ -69,6 +71,7 @@ final class BasketballController
         }
         return $this->page('basketball/match', $match['home'] . ' - ' . $match['away'], [
             'match' => $match, 'prediction' => $prediction, 'lines' => $lines,
+            'odds' => $book->read([(int) $match['id'] => $prediction])[(int) $match['id']] ?? [], 'sites' => $book->manualNames(),
             'teams' => array_map(fn (int $id): array => [
                 'stats' => $this->basketball->teamStats($id, (int) $match['season_id'], $match['match_date']), 'matches' => $this->basketball->lastMatches($id, $match['match_date'], 5),
             ], ['home' => (int) $match['home_team_id'], 'away' => (int) $match['away_team_id']]),

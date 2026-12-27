@@ -9,6 +9,9 @@ use App\Basketball\NbaReader;
 use App\Core\ApiKeys;
 use App\Core\Database;
 use App\Core\Logger;
+use App\Odds\OddsFiles;
+use App\Odds\OddsImporter;
+use App\Odds\OddsReader;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -68,6 +71,9 @@ final class SyncService
         foreach ($this->nbaFiles($current, $records) as $order => $files) {
             $due[$order] = ($due[$order] ?? []) + $files;
         }
+        if (($odds = OddsFiles::due($this->db, $records)) !== []) {
+            $due[1] = ($due[1] ?? []) + $odds;
+        }
         ksort($due);
         $due = array_merge(...array_values($due) ?: [[]]);
 
@@ -114,12 +120,13 @@ final class SyncService
     }
 
     /** Anahtarı tek istekle dener. @return string|null Kabul edilmediyse nedeni */
-    public function checkNbaKey(#[\SensitiveParameter] string $key): ?string
+    public function checkKey(string $code, #[\SensitiveParameter] string $key): ?string
     {
         try {
-            $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [NbaFiles::SOURCE]);
-            $path = '/v1/teams';
-            $this->download((int) $source['id'], NbaFiles::SOURCE, $source['base_url'] . $path, $path, ['Authorization: ' . $key]);
+            $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [$code]);
+            // The Odds API'nin spor listesi kredi harcamaz.
+            [$path, $header] = $code === OddsFiles::SOURCE ? ['/v4/sports', 'x-api-key: '] : ['/v1/teams', 'Authorization: '];
+            $this->download((int) $source['id'], $code, $source['base_url'] . $path, $path, [$header . $key]);
             return null;
         } catch (DownloadError $e) {
             return $e->getMessage();
@@ -224,7 +231,12 @@ final class SyncService
         $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [$file['source']]);
         $this->db->run('INSERT IGNORE INTO data_files (file_key, data_source_id) VALUES (?, ?)', [$key, $source['id']]);
         try {
-            $message = $file['source'] === NbaFiles::SOURCE ? $this->importNba((int) $source['id'], $source['base_url'], $file) : $this->importFootball((int) $source['id'], $source['base_url'], $file);
+            $message = match ($file['source']) {
+                NbaFiles::SOURCE => $this->importNba((int) $source['id'], $source['base_url'], $file),
+                OddsFiles::SOURCE => (new OddsImporter($this->db))->import(OddsReader::events($this->download((int) $source['id'], OddsFiles::SOURCE, $source['base_url'] . $file['path'], $file['path'], ['x-api-key: ' . ApiKeys::get(OddsFiles::SOURCE)]), $file['league'] !== 'NBA'), $file['league']),
+                default => $this->importFootball((int) $source['id'], $source['base_url'], $file),
+            };
+            $message = mb_substr($message, 0, 255);
             $this->db->run('UPDATE data_files SET downloaded_at = ?, imported_at = ?, failed_at = NULL, message = ? WHERE file_key = ?', [utc_now(), utc_now(), $message, $key]);
             return [true, $message];
         } catch (Throwable $e) {
@@ -272,10 +284,14 @@ final class SyncService
             $error = $e->logCode;
             throw $e;
         } finally {
-            $this->db->run('INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, duration_ms, error_code, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                [$sourceId, $endpoint, hash('sha256', $endpoint), $status === 0 ? null : $status, intdiv(hrtime(true) - $start, 1_000_000), $error, utc_now()]);
-            $this->db->run('INSERT INTO api_usage_daily (data_source_id, usage_date, request_count) VALUES (?, ?, 1)
-                ON DUPLICATE KEY UPDATE request_count = request_count + 1', [$sourceId, gmdate('Y-m-d')]);
+            // Kredili kaynak (The Odds API) harcanan ve kalan krediyi başlıkta bildirir.
+            $credits = (int) ($this->downloader->responseHeaders['x-requests-last'] ?? 0);
+            $remaining = $this->downloader->responseHeaders['x-requests-remaining'] ?? null;
+            $this->db->run('INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, duration_ms, credits_used, error_code, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [$sourceId, mb_substr($endpoint, 0, 190), hash('sha256', $endpoint), $status === 0 ? null : $status, intdiv(hrtime(true) - $start, 1_000_000), $credits, $error, utc_now()]);
+            $this->db->run('INSERT INTO api_usage_daily (data_source_id, usage_date, request_count, credits_used, remaining_reported) VALUES (?, ?, 1, ?, ?)
+                ON DUPLICATE KEY UPDATE request_count = request_count + 1, credits_used = credits_used + VALUES(credits_used), remaining_reported = COALESCE(VALUES(remaining_reported), remaining_reported)',
+                [$sourceId, gmdate('Y-m-d'), $credits, $remaining === null ? null : max(0, (int) $remaining)]);
         }
     }
 

@@ -27,6 +27,9 @@ final class AnalysisController
         if (($request->method === 'POST' ? $request->input('spor') : $request->query('spor')) === 'basketbol') {
             return (new BasketballController())->daily($request);
         }
+        if ($request->method === 'GET' && $request->query('spor') === 'deger') {
+            return (new OddsController())->values($request);
+        }
         $db = App::db();
         $football = new FootballService($db);
         $store = new PredictionStore($db);

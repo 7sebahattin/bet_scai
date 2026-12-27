@@ -42,6 +42,12 @@ final class PredictionService
         return $this->db->rows(self::SELECT . self::GROUP . 'ORDER BY created_at DESC, m.kickoff_at, m.id LIMIT ' . $limit);
     }
 
+    /** @return array<int, array<string, mixed>> Başlamamış maçlar => tahmin */
+    public function upcoming(): array
+    {
+        return array_column($this->db->rows(self::SELECT . " AND m.status = 'scheduled' AND IF(m.kickoff_at IS NULL, m.match_date > ?, m.kickoff_at > ?)" . self::GROUP . 'ORDER BY m.match_date, m.kickoff_at, m.id', [local_time(utc_now(), 'Y-m-d'), utc_now()]), null, 'id');
+    }
+
     /** @return array<string, mixed>|null Tahmin, dayanağıyla birlikte */
     public function match(int $matchId): ?array
     {

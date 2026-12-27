@@ -56,6 +56,7 @@ jobs:
           php tests/futbol_testi.php
           php tests/tahmin_testi.php
           php tests/basketbol_testi.php
+          php tests/oran_kasa_testi.php
           tests/uygulama_testi.sh
 
       - name: Dağıtım betiği testi

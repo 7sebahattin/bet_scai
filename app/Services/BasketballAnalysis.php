@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Basketball\NbaFiles;
 use App\Core\Database;
+use App\Odds\OddsBook;
 use App\Prediction\NbaModel;
 use DateTimeImmutable;
 
@@ -60,6 +61,7 @@ final class BasketballAnalysis
         $missing = $this->missingResults();
         $day = intdiv((int) strtotime($date . ' UTC'), 86400);
 
+        $odds = new OddsBook($this->db);
         foreach ($open as $m) {
             [$home, $away, $season] = [(int) $m['home_team_id'], (int) $m['away_team_id'], (int) substr($m['season'], 0, 4)];
             $forms = [self::form($known, $home, $season, $day), self::form($known, $away, $season, $day)];
@@ -73,33 +75,41 @@ final class BasketballAnalysis
             $low = $waiting > 0 || min($forms[0]['season'], $forms[1]['season']) < self::FEW_SEASON_MATCHES;
             $features = $p + ['teams' => $forms, 'tired' => $tired, 'missing_results' => $waiting, 'league_matches' => count($known)];
             $result['matches']++;
-            $result['saved'] += (int) $this->store->save($session, $versionId, (int) $m['id'], self::options($p), $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
+            $result['saved'] += (int) $this->store->save($session, $versionId, (int) $m['id'], self::options($p, $odds->read([(int) $m['id'] => null])[(int) $m['id']] ?? []), $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
+            $odds->attach((int) $m['id']);
         }
         return $result;
     }
 
     /**
-     * Kaydedilecek seçenekler: maçı kazanan (0 çizgisi), beklenen farkın ve toplamın çevresindeki buçuklu çizgiler.
+     * Kaydedilecek seçenekler: maçı kazanan (0 çizgisi), beklenen farkın ve toplamın çevresindeki buçuklu çizgiler, oranı bilinen çizgiler.
      *
      * @param array<string, mixed> $p
-     * @return list<array{0: string, 1: float, 2: float}>
+     * @param list<array<string, mixed>> $groups OddsBook::read() oran takımları
+     * @return list<array{0: string, 1: float, 2: float, 3: float}>
      */
-    private static function options(array $p): array
+    private static function options(array $p, array $groups): array
     {
+        $known = static fn (string $market): array => array_column(array_filter($groups, static fn (array $g): bool => $g['market'] === $market), 'line');
         $options = [];
         $centre = -(floor($p['margin']) + 0.5);
-        foreach (array_unique([0.0, ...array_map(static fn (int $d): float => $centre + $d, self::LINES)]) as $line) {
+        foreach (self::unique([0.0, ...array_map(static fn (int $d): float => $centre + $d, self::LINES), ...$known('HANDICAP')]) as $line) {
             $h = NbaModel::handicap($p['margin'], $p['sd_margin'], $line);
-            $options[] = ['HANDICAP:HOME', $line, $h['win']];
-            $options[] = ['HANDICAP:AWAY', $line === 0.0 ? 0.0 : -$line, $h['lose']];
+            $options[] = ['HANDICAP:HOME', $line, $h['win'], $h['push']];
+            $options[] = ['HANDICAP:AWAY', $line === 0.0 ? 0.0 : -$line, $h['lose'], $h['push']];
         }
-        foreach (self::LINES as $d) {
-            $line = floor($p['total']) + 0.5 + $d;
+        foreach (self::unique([...array_map(static fn (int $d): float => floor($p['total']) + 0.5 + $d, self::LINES), ...$known('TOTAL')]) as $line) {
             $t = NbaModel::total($p['total'], $p['sd_total'], $line);
-            $options[] = ['TOTAL:OVER', $line, $t['win']];
-            $options[] = ['TOTAL:UNDER', $line, $t['lose']];
+            $options[] = ['TOTAL:OVER', $line, $t['win'], $t['push']];
+            $options[] = ['TOTAL:UNDER', $line, $t['lose'], $t['push']];
         }
         return $options;
+    }
+
+    /** @param list<float> $lines @return list<float> */
+    private static function unique(array $lines): array
+    {
+        return array_values(array_unique($lines, SORT_NUMERIC));
     }
 
     /** @return list<array{day: int, season: int, home: int, away: int, h: int, a: int}> Eskiden yeniye */

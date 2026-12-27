@@ -169,3 +169,38 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .copy{display:flex;gap:.75rem}.copy .btn{flex:none}.copy input{font-size:.92rem}
 .options.two dt{overflow-wrap:anywhere}
 @media(max-width:700px){.options.two{grid-auto-flow:row;grid-template-columns:1fr 1fr}.copy{flex-wrap:wrap}.copy .btn{width:100%}}
+/* Oranlar, bahisler, kasa */
+.panel.narrow{max-width:720px}
+.odds-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.9rem 1rem;align-items:end}
+.odds-form label,.odds-form legend{font-weight:650;font-size:1rem;margin-bottom:.35rem;overflow-wrap:anywhere}
+.odds-form fieldset{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.5rem 1rem;align-items:end}
+.odds-form fieldset label{font-weight:400}
+.odds-form .site{grid-column:span 2}
+.odds-form .btn-main{margin:0}
+.group th{padding-top:1rem;font-weight:650;color:var(--bs-body-color)}
+.value-table small{display:block;color:var(--muted);white-space:nowrap}
+.value-table small.loss{color:var(--loss)}
+.filters .short{width:7rem}.filters .grow{flex:1 1 280px;min-width:0}
+.form-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 1rem}
+.form-pair .form-text{margin:.3rem 0 0}
+.score .amount{font-size:clamp(1.3rem,2.6vw,2.1rem);font-stretch:85%;white-space:nowrap}
+.chart{position:relative;height:280px}
+.fix summary{white-space:nowrap;min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
+.fix form{display:grid;gap:.4rem;min-width:8rem}
+@media(max-width:700px){.score.money{grid-template-columns:1fr}.score.money div+div{border-left:0;border-top:1px solid var(--bs-border-color)}.score.money div{display:flex}.score.money dd{margin:0}.filters .short{width:100%}}
+.table-responsive{position:relative}
+.table .gain{color:var(--gain)}.table .loss{color:var(--loss)}
+.value-table .num,.moves .num{white-space:nowrap}
+.value-table .act{text-align:right;white-space:nowrap}
+@media(max-width:700px){
+.value-table thead{display:none}
+.value-table,.value-table tbody{display:block}
+.value-table tr{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem .6rem;padding:.8rem 0;border-top:1px solid var(--bs-border-color)}
+.value-table td,.value-table th{border:0;padding:0}
+.value-table td:not([data-label]),.value-table th{grid-column:1/-1}
+.value-table .num{text-align:left}
+.value-table small{white-space:normal}
+.value-table .act{text-align:left}
+.value-table td[data-label]::before{content:attr(data-label);display:block;font-size:.85rem;color:var(--muted);font-weight:400}
+.moves td,.moves th{padding-inline:.2rem;font-size:.85rem}}
+.odds-form legend{grid-column:1/-1;margin:.4rem 0 0}

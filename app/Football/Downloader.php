@@ -8,10 +8,14 @@ class Downloader
 {
     private const MAX_BYTES = 6_000_000;
 
+    /** @var array<string, string> Son yanıtın başlıkları, küçük harfle */
+    public array $responseHeaders = [];
+
     /** @param list<string> $headers */
     public function get(string $url, #[\SensitiveParameter] array $headers = []): string
     {
         $body = '';
+        $this->responseHeaders = [];
         $curl = curl_init($url);
         curl_setopt_array($curl, [
             CURLOPT_PROTOCOLS_STR => 'https',
@@ -20,6 +24,13 @@ class Downloader
             CURLOPT_ENCODING => '',
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_USERAGENT => 'PHP-cURL',
+            CURLOPT_HEADERFUNCTION => function ($handle, string $line): int {
+                $parts = explode(':', $line, 2);
+                if (count($parts) === 2) {
+                    $this->responseHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+                return strlen($line);
+            },
             CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
                 $body .= $chunk;
                 return strlen($body) > self::MAX_BYTES ? 0 : strlen($chunk);

@@ -13,6 +13,7 @@ final class DashboardService
     public function summary(): array
     {
         $db = App::db();
+        (new BetService($db))->settle();
         $istanbul = new DateTimeZone('Europe/Istanbul');
         $today = new DateTimeImmutable('today', $istanbul);
         $utc = static fn (DateTimeImmutable $time): string => $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
