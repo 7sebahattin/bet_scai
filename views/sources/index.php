@@ -26,19 +26,21 @@ $groups = ['Bu sezon' => array_filter($files, static fn (array $f): bool => !$f[
 <?php foreach ($groups as $group => $list): ?>
 <details class="panel mb-4"<?= $group === 'Bu sezon' ? ' open' : '' ?>>
     <summary><?= e($group) ?></summary>
-    <ul class="files"><?php foreach ($list as $key => $f): ?><li data-file="<?= e($key) ?>"<?= $f['due'] ? ' data-due' : '' ?>>
+    <ul class="files"><?php foreach ($list as $key => $f): ?><li data-file="<?= e($key) ?>" data-source="<?= e($f['source']) ?>"<?= $f['due'] ? ' data-due' : '' ?>>
         <div><strong><?= e($f['title']) ?></strong><span class="<?= $f['failed'] ? 'loss' : 'muted' ?>" data-file-text><?= $f['imported_at'] === null && !$f['failed'] ? 'Henüz indirilmedi' : e($f['message']) ?></span></div>
         <span class="muted time"><?= $f['imported_at'] === null ? '' : e(local_time($f['imported_at'])) ?></span>
+        <?php if ($f['due'] && $f['source'] === 'football_data_uk'): ?><a href="<?= e($f['url']) ?>" rel="noreferrer" target="_blank" aria-label="<?= e($f['title']) ?>: CSV dosyasını indir">CSV</a><?php endif; ?>
         <?php if ($f['due']): ?><form method="post" action="/veri-kaynaklari"><?= csrf_field() ?><input type="hidden" name="islem" value="indir"><input type="hidden" name="dosya" value="<?= e($key) ?>"><button class="btn btn-quiet" aria-label="<?= e($f['title']) ?>: güncelle">Güncelle</button></form><?php endif; ?>
     </li><?php endforeach; ?></ul>
 </details>
 <?php endforeach; ?>
 <div class="row g-4">
     <div class="col-xl-6"><section class="panel">
-        <h2>Dosyayı elle yükle</h2>
-        <p class="muted">Otomatik indirme çalışmazsa football-data.co.uk sitesinden indirdiğiniz CSV dosyasını seçin. Lig ve sezon dosyadan anlaşılır.</p>
-        <form method="post" action="/veri-kaynaklari" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="islem" value="yukle">
-            <label class="form-label" for="csv">CSV dosyası</label><input class="form-control" id="csv" name="csv" type="file" accept=".csv,text/csv" required><button class="btn btn-main">Dosyayı yükle</button></form>
+        <h2>Dosyaları elle yükle</h2>
+        <p class="muted">Otomatik indirme çalışmazsa listedeki CSV bağlantılarıyla dosyaları bilgisayarınıza indirin, sonra hepsini birden burada seçin. Dosya adı önemli değil, lig ve sezon içeriğinden anlaşılır.</p>
+        <form method="post" action="/veri-kaynaklari" enctype="multipart/form-data" data-upload><?= csrf_field() ?><input type="hidden" name="islem" value="yukle">
+            <label class="form-label" for="csv">CSV dosyaları</label><input class="form-control" id="csv" name="csv" type="file" accept=".csv,text/csv" required><button class="btn btn-main">Dosyaları yükle</button></form>
+        <ul class="files" data-upload-list aria-live="polite" hidden></ul>
     </section></div>
     <div class="col-xl-6"><section class="panel">
         <h2>Veriler nereden geliyor?</h2>

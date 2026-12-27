@@ -51,6 +51,7 @@ for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futb
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
   grep -q 'Galatasaray' "$g/yanit" || hata "maç verisi görünmüyor: $y"
 done
+grep -q 'Elle yüklendi' <(istek "$a/veri-kaynaklari") || hata 'elle yükleme listede görünmüyor'
 bekle "$(gonder /veri-kaynaklari islem=indir dosya=yok)" 422 'bilinmeyen dosya indirilmez'
 bekle "$(gonder /veri-kaynaklari islem=baska)" 400 'bilinmeyen işlem'
 bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'

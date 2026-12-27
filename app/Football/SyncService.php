@@ -22,6 +22,7 @@ final class SyncService
     public function files(): array
     {
         $records = array_column($this->db->rows('SELECT * FROM data_files'), null, 'file_key');
+        $baseUrls = array_column($this->db->rows('SELECT code, base_url FROM data_sources'), 'base_url', 'code');
         $files = [];
         foreach (DataFiles::all() as $key => $file) {
             $record = $records[$key] ?? null;
@@ -29,6 +30,7 @@ final class SyncService
                 'imported_at' => $record['imported_at'] ?? null,
                 'message' => $record['message'] ?? '',
                 'failed' => ($record['failed_at'] ?? null) !== null,
+                'url' => $baseUrls[$file['source']] . $file['path'],
                 'due' => $this->isDue($file, $record),
             ];
         }
@@ -55,7 +57,14 @@ final class SyncService
     /** Elle yüklenen football-data.co.uk dosyası; lig ve sezon içerikten anlaşılır. */
     public function importUpload(string $content): string
     {
-        return (new ResultsImporter($this->db))->import($content);
+        $importer = new ResultsImporter($this->db);
+        $message = $importer->import($content);
+        // Listede de güncel görünsün; aynı dosya bugün yeniden indirilmesin.
+        foreach (array_intersect($importer->fileKeys(), array_keys(DataFiles::all())) as $key) {
+            $this->db->run("INSERT INTO data_files (file_key, data_source_id, imported_at, message) SELECT ?, id, ?, ? FROM data_sources WHERE code = 'football_data_uk'
+                ON DUPLICATE KEY UPDATE imported_at = VALUES(imported_at), message = VALUES(message), failed_at = NULL", [$key, utc_now(), 'Elle yüklendi. ' . $message]);
+        }
+        return $message;
     }
 
     /** @param array<string, mixed> $file @return array{ok: bool, message: string, stop: bool} */

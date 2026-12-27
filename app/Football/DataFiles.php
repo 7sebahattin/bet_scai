@@ -37,6 +37,17 @@ final class DataFiles
         return $season . '/' . substr((string) ($season + 1), 2);
     }
 
+    public static function resultsKey(string $league, int $season): string
+    {
+        return "sonuc-$league-" . self::short($season);
+    }
+
+    /** 2026 => "2627" */
+    private static function short(int $season): string
+    {
+        return sprintf('%02d%02d', $season % 100, ($season + 1) % 100);
+    }
+
     /**
      * Sıra önemlidir: önce sonuçlar, en son sezon programı.
      *
@@ -48,8 +59,8 @@ final class DataFiles
         $files = [];
         for ($season = $current - self::SEASON_COUNT + 1; $season <= $current; $season++) {
             foreach (self::LEAGUES as $code => [$name]) {
-                $short = sprintf('%02d%02d', $season % 100, ($season + 1) % 100);
-                $files["sonuc-$code-$short"] = [
+                $short = self::short($season);
+                $files[self::resultsKey($code, $season)] = [
                     'source' => 'football_data_uk', 'path' => "/mmz4281/$short/$code.csv", 'league' => $code, 'season' => $season,
                     'title' => "$name " . self::label($season) . ' sonuçları', 'history' => $season < $current,
                 ];

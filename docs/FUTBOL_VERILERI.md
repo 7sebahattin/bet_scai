@@ -6,7 +6,7 @@
 | openfootball (CC0) | Sezon programı, yaklaşık tarihlerle | Dosya başına günde en çok 1 |
 
 - İndirme yalnızca Veri Kaynakları ekranındaki düğmeyle başlar. Biten sezonlar bir kez indirilir.
-- Kaynak 401, 403 veya 429 yanıtı verirse güncelleme durur. Engel aşılmaya çalışılmaz; CSV elle yüklenebilir.
+- Kaynak 401, 403 veya 429 yanıtı verirse ya da art arda iki kez yanıt vermezse o kaynağın kalan dosyaları denenmez. Engel aşılmaya çalışılmaz; CSV dosyaları topluca elle yüklenebilir.
 - football-data.co.uk verisi kişisel kullanım içindir. İndirilen dosyalar depoya eklenmez.
 - Skorlar yalnızca football-data.co.uk'den alınır. Programdaki tarih, kesin tarih gelene kadar "Tarih kesin değil" diye gösterilir.
 - football-data saatleri İngiltere saatidir, veritabanına UTC yazılır.

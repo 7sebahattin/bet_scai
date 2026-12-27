@@ -28,7 +28,16 @@ class Downloader
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
         if ($ok === false) {
-            throw new DownloadError($error === CURLE_OPERATION_TIMEDOUT ? 'Kaynak zamanında yanıt vermedi.' : 'Kaynağa bağlanılamadı.', 'CURL_' . $error, $status);
+            $ip = (string) curl_getinfo($curl, CURLINFO_PRIMARY_IP);
+            $reason = match ($error) {
+                CURLE_COULDNT_RESOLVE_HOST => 'Sunucu, kaynağın adresini bulamadı',
+                CURLE_COULDNT_CONNECT => 'Kaynağa bağlanılamadı',
+                CURLE_OPERATION_TIMEDOUT => 'Kaynak zamanında yanıt vermedi',
+                CURLE_SSL_CONNECT_ERROR, CURLE_RECV_ERROR, CURLE_GOT_NOTHING => 'Bağlantı yarıda kesildi',
+                CURLE_SSL_CACERT => 'Kaynağın güvenlik sertifikası doğrulanamadı',
+                default => 'Dosya indirilemedi',
+            };
+            throw new DownloadError($reason . ' (cURL ' . $error . ($ip !== '' ? ', ' . $ip : '') . ').', 'CURL_' . $error, $status);
         }
         if ($status === 404) {
             throw new DownloadError('Dosya kaynakta henüz yok.', 'HTTP_404', 404);

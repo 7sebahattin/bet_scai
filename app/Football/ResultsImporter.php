@@ -30,6 +30,8 @@ final class ResultsImporter
     private array $seasons = [];
     /** @var array<int, array<string, array{id: int, hash: ?string, status: string}>> */
     private array $matches = [];
+    /** @var array<string, true> İşlenen dosyanın DataFiles anahtarları */
+    private array $fileKeys = [];
 
     public function __construct(private readonly Database $db)
     {
@@ -40,9 +42,16 @@ final class ResultsImporter
             JOIN markets m ON m.id = x.market_id JOIN sports s ON s.id = m.sport_id WHERE s.code = 'football'"), 'id', 'code');
     }
 
+    /** @return list<string> Son işlenen içeriğin hangi dosyalara karşılık geldiği */
+    public function fileKeys(): array
+    {
+        return array_keys($this->fileKeys);
+    }
+
     /** @return string Kullanıcıya gösterilecek özet */
     public function import(string $csv): string
     {
+        $this->fileKeys = [];
         $rows = $this->parse($csv);
         $counts = ['new' => 0, 'changed' => 0, 'same' => 0, 'bad' => 0];
         $this->db->transaction(function () use ($rows, &$counts): void {
@@ -99,7 +108,9 @@ final class ResultsImporter
         $local = $kickoff->setTimezone(new DateTimeZone(DataFiles::LEAGUES[$league][1]));
         $kickoffUtc = $time !== '' ? $kickoff->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s') : null;
 
-        $seasonId = $this->season($league, DataFiles::seasonOf($local));
+        $season = DataFiles::seasonOf($local);
+        $this->fileKeys[isset($row['FTHG']) ? DataFiles::resultsKey($league, $season) : 'yaklasan'] = true;
+        $seasonId = $this->season($league, $season);
         $home = $this->teams->fromResults($this->sourceId, $league, $row['HomeTeam']);
         $away = $this->teams->fromResults($this->sourceId, $league, $row['AwayTeam']);
         $hash = md5(self::RULES . json_encode($row));

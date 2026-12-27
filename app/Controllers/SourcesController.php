@@ -38,14 +38,24 @@ final class SourcesController
                 break;
             case 'yukle':
                 $content = $request->upload('csv', self::MAX_UPLOAD);
+                $ok = false;
                 if ($content === null) {
-                    return $this->page($sync, 'Dosya alınamadı. En fazla 3 MB boyutunda bir CSV seçin.');
+                    $message = 'Dosya alınamadı. En fazla 3 MB boyutunda bir CSV seçin.';
+                } else {
+                    try {
+                        $message = $sync->importUpload($content);
+                        $ok = true;
+                    } catch (FormatError $e) {
+                        $message = $e->getMessage();
+                    }
                 }
-                try {
-                    Session::flash($sync->importUpload($content));
-                } catch (FormatError $e) {
-                    return $this->page($sync, $e->getMessage());
+                if ($request->wantsJson()) {
+                    return Response::json(['ok' => $ok, 'message' => $message]);
                 }
+                if (!$ok) {
+                    return $this->page($sync, $message);
+                }
+                Session::flash($message);
                 break;
             case 'eslestir':
                 $error = $this->linkTeam($request);

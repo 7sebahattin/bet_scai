@@ -105,6 +105,9 @@ check($sync->sync('yaklasan')['message'] === 'Zaten güncel.' && $fake->calls ==
 check((int) $db->value('SELECT SUM(request_count) FROM api_usage_daily') === 2 && $count('api_request_logs') === 3, 'istek sayacı');
 check($sync->sync('../../etc/passwd')['message'] === 'Böyle bir dosya yok.', 'liste dışı dosya istenemez');
 unlink($cache);
+check(!isset(array_filter($sync->files(), static fn (array $f): bool => !$f['due'])['sonuc-T1-2627']), 'yüklemeden önce bekliyor');
+$sync->importUpload($csv);
+check(!$sync->files()['sonuc-T1-2627']['due'] && $sync->files()['sonuc-E0-2627']['due'], 'elle yüklenen dosya güncel sayılır');
 $labels = array_map(static fn (array $f): string => $f['path'], DataFiles::all(2027));
 check($labels['sonuc-E0-2728'] === '/mmz4281/2728/E0.csv' && $labels['program-T1'] === '/europe/master/turkey/2027-28_tr1.txt', 'yeni sezon adresleri');
 wipe($db);

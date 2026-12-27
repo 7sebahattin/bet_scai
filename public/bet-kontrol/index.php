@@ -93,7 +93,8 @@ if ($baglantiTesti && function_exists('curl_multi_init')) {
         if ($http > 0) {
             $satirlar[] = satir($ad, 'gecti', 'Sunucuya ulaşıldı (HTTP ' . $http . ')');
         } else {
-            $satirlar[] = satir($ad, 'uyari', 'Ulaşılamadı (cURL ' . $hataKodu . ')', (string) curl_strerror($hataKodu));
+            $satirlar[] = satir($ad, 'uyari', 'Ulaşılamadı (cURL ' . $hataKodu . ')',
+                trim(curl_strerror($hataKodu) . '. IP: ' . (curl_getinfo($c, CURLINFO_PRIMARY_IP) ?: 'yok')));
         }
         curl_multi_remove_handle($coklu, $c);
     }
