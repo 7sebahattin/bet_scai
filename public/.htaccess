@@ -7,6 +7,12 @@ AddDefaultCharset UTF-8
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Var olmayan adresleri uygulama karşılar
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} !^/(assets|bet-kontrol|\.well-known|cgi-bin)/
+    RewriteRule ^ index.php [L]
 </IfModule>
 
 <FilesMatch "(^\.|^bet-ayar|\.(sql|log|ini|sh|yml|yaml|bak|md)$)">
@@ -18,3 +24,12 @@ AddDefaultCharset UTF-8
         Deny from all
     </IfModule>
 </FilesMatch>
+
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 30 days"
+    ExpiresByType text/javascript "access plus 30 days"
+    ExpiresByType application/javascript "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType font/woff2 "access plus 30 days"
+</IfModule>

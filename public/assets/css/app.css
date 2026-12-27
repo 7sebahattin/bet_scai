@@ -1,0 +1,81 @@
+@font-face{font-family:Archivo;src:url(../fonts/archivo-latin-ext.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
+@font-face{font-family:Archivo;src:url(../fonts/archivo-latin.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122}
+[data-bs-theme=dark]{--bs-body-bg:#0b1733;--bs-body-color:#f3f6fc;--bs-border-color:#2c437a;--panel:#14244a;--side:#0e1c3d;--muted:#b3c0dc;--glow:#2f5bd0;--court:rgba(255,255,255,.2);--main:#f3f6fc;--main-text:#0b1733;--gain:#5fdc9a;--loss:#ff8f8f;--current:#24407f;--shadow:rgba(2,7,20,.55)}
+[data-bs-theme=light]{--bs-body-bg:#e6ebf4;--bs-body-color:#0f1f45;--bs-border-color:#c8d2e5;--panel:#fff;--side:#f6f8fc;--muted:#4b5b80;--glow:#cddcff;--court:rgba(15,31,69,.16);--main:#14306f;--main-text:#fff;--gain:#0b6b3d;--loss:#b3202a;--current:#d9e4fb;--shadow:rgba(30,52,105,.2)}
+body{font-family:Archivo,system-ui,sans-serif}
+a{color:inherit}
+img{display:block;height:auto}
+:focus-visible{outline:3px solid #f0a92b;outline-offset:3px}
+.skip:focus{position:fixed;z-index:2000;left:1rem;top:1rem;background:var(--main);color:var(--main-text);padding:.75rem 1rem}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:750;font-size:1.15rem;text-decoration:none}
+.muted,.form-text{color:var(--muted)}
+.theme-button{background:none;border:0;min-width:44px;min-height:44px;display:grid;place-items:center}
+[data-bs-theme=dark] .when-light,[data-bs-theme=light] .when-dark{display:none}
+.btn-main{--bs-btn-padding-y:.75rem;--bs-btn-padding-x:1.4rem;--bs-btn-border-radius:12px;--bs-btn-font-weight:700;--bs-btn-bg:var(--main);--bs-btn-color:var(--main-text);--bs-btn-hover-bg:color-mix(in srgb,var(--main) 86%,var(--glow));--bs-btn-hover-color:var(--main-text);--bs-btn-active-bg:var(--main);--bs-btn-active-color:var(--main-text)}
+.btn-quiet,.menu-button{--bs-btn-padding-y:.6rem;--bs-btn-border-radius:12px;--bs-btn-color:var(--bs-body-color);--bs-btn-border-color:var(--bs-border-color);--bs-btn-hover-bg:var(--current);--bs-btn-hover-color:var(--bs-body-color);--bs-btn-active-bg:var(--current);--bs-btn-active-color:var(--bs-body-color)}
+.form-control,.form-control:focus{background:var(--bs-body-bg);border-color:var(--muted);color:var(--bs-body-color);padding:.7rem .9rem;border-radius:10px}
+.form-label{font-weight:650;margin:1rem 0 .35rem}
+form .btn-main{margin-top:1.4rem}
+/* İskelet */
+.shell{display:flex;min-height:100vh}
+.sidebar{background:var(--side);--bs-offcanvas-bg:var(--side);--bs-offcanvas-width:280px;padding:1rem .85rem;display:flex;flex-direction:column;gap:1rem}
+.sidebar-top{display:flex;align-items:center;justify-content:space-between;padding-left:.6rem}
+.sidebar nav{display:grid;gap:.15rem;flex:1;align-content:start;overflow-y:auto}
+.sidebar nav a{display:flex;align-items:center;gap:.75rem;padding:.5rem .7rem;min-height:46px;border-radius:12px;text-decoration:none;color:var(--muted)}
+.sidebar nav a:hover{color:var(--bs-body-color)}
+.sidebar nav a[aria-current]{background:var(--current);color:var(--bs-body-color);font-weight:650}
+.sidebar nav img{filter:drop-shadow(0 4px 3px var(--shadow));transition:transform .15s}
+.sidebar nav a:hover img{transform:scale(1.14) rotate(-5deg)}
+.shell>main{flex:1;min-width:0;max-width:1240px;margin-inline:auto;padding:1.5rem 2rem 3rem}
+.mobile-top{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1rem;background:var(--side)}
+@media(min-width:992px){.sidebar{position:sticky;top:0;height:100vh;width:262px;flex:none;border-right:1px solid var(--bs-border-color)}}
+@media(max-width:991.98px){.shell>main{padding:1rem 1rem 2.5rem}}
+/* Yüzeyler */
+h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
+.page-title{font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:1.25rem}
+.panel{height:100%;background:var(--panel);border:1px solid var(--bs-border-color);border-radius:20px;padding:1.4rem 1.5rem}
+.panel h2{display:flex;align-items:center;gap:.8rem;font-size:1.3rem;font-weight:700;margin-bottom:1rem}
+.panel h2 img,.empty>img{filter:drop-shadow(0 7px 5px var(--shadow))}
+.panel h3{font-size:1rem;font-weight:700;margin-top:1.5rem}
+.empty{display:grid;justify-items:center;text-align:center;padding:3.5rem 1.5rem}
+.empty h2{margin:1.25rem 0 .4rem}
+.empty p{color:var(--muted);max-width:46ch;margin:0}
+.table{--bs-table-bg:transparent;margin:0}
+.table th{color:var(--muted);font-weight:500}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pairs{margin-bottom:1rem}
+.pairs div{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 0;border-top:1px solid var(--bs-border-color)}
+.pairs dt{font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.pairs dd{margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.gain{color:var(--gain)}.loss{color:var(--loss)}
+/* Sahne: saha çizgisi üzerinde iki top */
+.stage{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 370px;align-items:center;min-height:250px;padding:1.8rem 0 1.8rem 2.1rem;border-radius:28px;background:radial-gradient(circle at 82% 10%,var(--glow),transparent 58%),var(--panel);border:1px solid var(--bs-border-color)}
+.stage::before{content:"";position:absolute;right:-20px;bottom:-190px;width:420px;height:330px;border:3px solid var(--court);border-radius:50%}
+.stage::after{content:"";position:absolute;right:0;bottom:36px;width:460px;border-top:3px solid var(--court)}
+.stage>*{position:relative;z-index:1}
+.stage h1{font-size:1.35rem;font-stretch:100%;letter-spacing:0;margin-bottom:1.1rem}
+.stage p{color:var(--muted);margin:0;max-width:44ch}
+.stage .stage-value{color:var(--bs-body-color);font-size:clamp(2.3rem,5vw,3.8rem);font-weight:800;font-stretch:112%;line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stage .balls{height:200px}
+.balls img{position:absolute;bottom:0;filter:drop-shadow(0 22px 14px var(--shadow));animation:drop .8s cubic-bezier(.3,1.5,.6,1) both}
+.stage .balls img:first-child{left:14px}
+.balls img:last-child{right:22px;animation-delay:.12s}
+@keyframes drop{from{transform:translateY(-260px) rotate(-60deg)}}
+.score{display:grid;grid-template-columns:repeat(3,1fr);margin:1.5rem 0;background:var(--panel);border:1px solid var(--bs-border-color);border-radius:16px}
+.score div{padding:.9rem 1.4rem;display:flex;align-items:baseline;justify-content:space-between;gap:.5rem}
+.score div+div{border-left:1px solid var(--bs-border-color)}
+.score dt{font-weight:400;color:var(--muted)}
+.score dd{margin:0;font-size:2.6rem;line-height:1;font-weight:800;font-stretch:75%;font-variant-numeric:tabular-nums}
+/* Giriş ekranları */
+.guest{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(circle at 78% 60%,var(--glow),transparent 50%),var(--bs-body-bg)}
+.guest-top{display:flex;justify-content:space-between;align-items:center;width:min(1100px,100% - 2rem);margin:1rem auto}
+.guest-main{flex:1;display:grid;grid-template-columns:minmax(0,440px) 1fr;gap:3rem;align-items:center;width:min(1100px,100% - 2rem);margin:0 auto 3rem}
+.guest-card{background:var(--panel);border:1px solid var(--bs-border-color);border-radius:24px;padding:2rem}
+.guest-card h1{font-size:2rem}
+.guest-card p{color:var(--muted)}
+.guest .balls{position:relative;height:270px;border-bottom:3px solid var(--court)}
+.guest .balls img:first-child{left:8%}
+.guest .balls img:last-child{right:12%}
+@media(max-width:800px){.guest-main{grid-template-columns:1fr;align-content:start;margin-top:.5rem}.guest .balls{display:none}.guest-card{padding:1.4rem}}
+@media(max-width:700px){.stage{grid-template-columns:1fr;padding:1.4rem 1.3rem 0}.stage .balls{height:135px;margin-top:.5rem}.stage .balls img:first-child{width:95px}.stage .balls img:last-child{width:120px;right:12%}.stage::after{bottom:28px}.score div{display:block;padding:.8rem .9rem}.score dt{font-size:.9rem}.score dd{margin-top:.3rem}.panel{padding:1.15rem 1.1rem}}
+@media(prefers-reduced-motion:reduce){.balls img{animation:none}.sidebar nav img{transition:none}}

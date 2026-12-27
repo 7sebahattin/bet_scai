@@ -1,6 +1,6 @@
-# Veritabanı şeması planı
+# Veritabanı şeması
 
-Bu bir plandır, henüz kurulacak SQL değildir. SQL, veritabanı raporundaki sürüme göre Faz 1'de `database/migrations` içinde yazılacak.
+Tabloların kesin hali `database/migrations` içindeki SQL dosyalarıdır. Bu belge genel bakış ve kuralları anlatır.
 
 ## Ortak kurallar
 
@@ -15,7 +15,7 @@ Bu bir plandır, henüz kurulacak SQL değildir. SQL, veritabanı raporundaki s�
 |---|---|---|
 | `users` | username, password_hash, last_login_at | username |
 | `login_attempts` * | ip_hash, attempted_at, success | ix (ip_hash, attempted_at) |
-| `app_settings` | setting_key, setting_value, value_type | setting_key |
+| `app_settings` | setting_key, setting_value | setting_key |
 | `schema_migrations` * | version, checksum, applied_at | version |
 | `sports` * | code, name | code |
 | `leagues` | sport_id, code, name, country, is_active | (sport_id, code) |
@@ -59,7 +59,7 @@ API anahtarı hiçbir sütuna yazılmaz.
 | Tablo | Önemli sütunlar | Benzersiz / indeks |
 |---|---|---|
 | `model_versions` | sport_id, name, version, status (aday, etkin, emekli), trained_from, trained_to, approved_at, approved_by | (sport_id, name, version) |
-| `model_parameters` | model_version_id, league_id, param_key, param_value | (model_version_id, league_id, param_key) |
+| `model_parameters` | model_version_id, league_id, param_key, param_value | (model_version_id, league_key, param_key) |
 | `model_evaluations` | model_version_id, league_id, market_id, test_from, test_to, sample_size, brier, log_loss, calibration (JSON), roi, baseline_version_id, p_value | ix model_version_id |
 | `analysis_sessions` | user_id, sport_id, target_date, filters (JSON), status, started_at, finished_at, match_count | ix started_at |
 | `predictions` | analysis_session_id, match_id, model_version_id, market_selection_id, line_value, probability, push_probability, fair_odds, odds_snapshot_id, offered_odds, implied_probability, fair_market_probability, bookmaker_margin, expected_value, confidence, data_cutoff_at, passed_filters, explanation (JSON), created_at | (analysis_session_id, match_id, model_version_id, market_selection_id, line_value) |
@@ -70,7 +70,7 @@ API anahtarı hiçbir sütuna yazılmaz.
 - `data_cutoff_at`, maç başlangıcından önce olmak zorunda. Uygulama aksini kaydetmez.
 - Aynı maç günde birkaç kez analiz edilirse hepsi saklanır, performansta maç başına **maçtan önceki son** tahmin sayılır.
 - Tam sayı çizgilerde iade olasılığı (`push_probability`) ayrıca tutulur. Bu durumda EV = olasılık × oran + iade olasılığı − 1.
-- Tüm liglerde geçerli parametre için `league_id` yerine "tümü" kaydı kullanılır, boş değer yazılmaz.
+- Tüm liglerde geçerli parametrede `league_id` boştur. Benzersizlik, boş değeri 0 sayan `league_key` sütunuyla sağlanır.
 
 ## Kasa ve gerçek bahisler
 

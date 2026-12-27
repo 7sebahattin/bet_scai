@@ -2,10 +2,27 @@
 
 Tek kullanıcılı futbol ve basketbol analiz paneli. PHP 8.5, MySQL / MariaDB, ücretsiz veri kaynakları.
 
-Durum: **Faz 0**. Yalnızca hosting ve veritabanı kontrol aracı ile planlar hazır. Uygulama kodu Faz 1'de başlar.
+Durum: **Faz 1** tamam (altyapı, giriş, dashboard, veritabanı tabloları). Sırada Faz 2: futbol veri motoru.
 
 - [Yayınlama ve ilk kurulum](docs/FAZ0_KURULUM.md)
 - [Mimari ve veri kaynakları](docs/MIMARI.md)
-- [Veritabanı şeması planı](docs/VERITABANI_SEMASI.md)
+- [veritabanı şeması](docs/VERITABANI_SEMASI.md)
 
-3B ikonlar: Microsoft Fluent Emoji (MIT). Yazı tipi: Archivo (SIL OFL). Lisans metinleri dosyaların yanındadır.
+## Sunucudaki yerleşim
+
+```
+ana dizin/
+├── bet-ayar.php     gizli ayarlar, yalnızca sunucuda
+├── bet_app/         app, views, database, storage (web'den erişilemez)
+└── bet.scai.tr/     public klasörü
+```
+
+Varsayılan dala giden her değişiklik testlerden sonra otomatik yayınlanır. Yeni göç dosyası varsa ilk girişte "Veritabanı güncellemesi" ekranı çıkar. Yayınlanmış bir göç dosyası değiştirilmez, yenisi eklenir.
+
+**Yedek:** kod GitHub'dadır. Veritabanı ve `bet-ayar.php` için hosting panelindeki Yedekleme Yöneticisi kullanılır.
+
+## Testler
+
+`tests/` altındakiler bir MariaDB **test** sunucusu ister (`BET_DB_SUNUCU`, `TEST_DB_SIFRE`) ve oradaki tabloları siler. Sıra: `kurulum_testi.sh`, `goc_testi.php`, `uygulama_testi.sh`.
+
+3B ikonlar: Microsoft Fluent Emoji (MIT). Yazı tipi: Archivo (SIL OFL). Arayüz: Bootstrap 5 (MIT). Lisans metinleri dosyaların yanındadır.

@@ -40,11 +40,14 @@ jobs:
       - name: PHP sözdizimi kontrolü
         run: find . -type f -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
 
-      - name: Kurulum testi
+      - name: Uygulama testleri
         env:
           BET_DB_SUNUCU: 127.0.0.1
           TEST_DB_SIFRE: "ci'sifre-1"
-        run: tests/kurulum_testi.sh
+        run: |
+          tests/kurulum_testi.sh
+          php tests/goc_testi.php
+          tests/uygulama_testi.sh
 
   sertifika:
     name: FTPS sertifikası
@@ -86,6 +89,7 @@ jobs:
     env:
       FTP_HOST: ${{ secrets.FTP_HOST || 'talom.wlsrv.com' }}
       REMOTE_DIR: bet.scai.tr
+      APP_DIR: bet_app
       SITE: https://bet.scai.tr
     steps:
       - name: Depoyu indir
@@ -129,10 +133,17 @@ jobs:
           set net:reconnect-interval-base 8
           EOF
 
-          # Yalnızca public/ yüklenir. Sunucudaki fazla dosyalar silinmez.
-          # "cd", klasör yoksa dağıtımı durdurur; yanlış yerde klasör açılmaz.
+          # Uygulama kodu web klasörünün yanına (bet_app), yalnızca public/ web klasörüne gider.
+          # Sunucudaki fazla dosyalar silinmez, storage/ yüklenmez.
+          # İlk "cd", web klasörü yoksa dağıtımı durdurur; yanlış yerde klasör açılmaz.
           lftp -u "$FTP_USER,$FTP_PASS" "ftp://$FTP_HOST:21" <<EOF
           source $RUNNER_TEMP/ayar.lftp
+          cd $REMOTE_DIR
+          cd ..
+          mkdir -p -f $APP_DIR
+          mirror --reverse --verbose --no-perms --exclude-glob .gitkeep database/ $APP_DIR/database/
+          mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep views/ $APP_DIR/views/
+          mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep app/ $APP_DIR/app/
           cd $REMOTE_DIR
           mirror --reverse --verbose --no-perms --parallel=2 --exclude-glob .gitkeep public/ ./
           put .github/onbellek_temizle.php -o $BETIK
@@ -156,3 +167,4 @@ jobs:
           set -euo pipefail
           curl -sSL --fail --max-time 30 --retry 3 "$SITE/" | grep -q 'bet.scai.tr'
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/bet-kontrol/inc/ortak.php")" = 403
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$SITE/assets/css/app.css")" = 200

@@ -1,0 +1,108 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+use App\Controllers\AuthController;
+use App\Controllers\DashboardController;
+use App\Controllers\SectionController;
+use App\Controllers\SettingsController;
+use App\Controllers\SetupController;
+use App\Controllers\UpdateController;
+use App\Security\Auth;
+use App\Security\Csrf;
+use App\Security\Session;
+use Throwable;
+
+final class App
+{
+    private static string $publicPath = '';
+    private static ?Database $db = null;
+
+    public static function publicPath(): string
+    {
+        return self::$publicPath;
+    }
+
+    public static function db(): Database
+    {
+        return self::$db ??= Database::connect(Config::load(dirname(self::$publicPath) . '/bet-ayar.php'));
+    }
+
+    public static function migrator(): Migrator
+    {
+        return new Migrator(self::db(), APP_ROOT . '/database/migrations');
+    }
+
+    public static function run(string $publicPath): void
+    {
+        self::$publicPath = $publicPath;
+        try {
+            self::handle()->send();
+        } catch (HttpException $e) {
+            self::errorPage($e->status, $e->getMessage())->send();
+        } catch (Throwable $e) {
+            Logger::exception($e);
+            self::errorPage(500, 'Beklenmeyen bir sorun oluştu. Ayrıntı sunucudaki günlüğe yazıldı.')->send();
+        }
+    }
+
+    private static function handle(): Response
+    {
+        $request = Request::capture();
+        if (!$request->secure && PHP_SAPI !== 'cli-server') {
+            throw new HttpException(403, 'Bu site yalnızca HTTPS ile çalışır. Adresin başına https:// yazın.');
+        }
+        if (!Config::exists(dirname(self::$publicPath) . '/bet-ayar.php')) {
+            return Response::redirect('/bet-kontrol/kurulum.php');
+        }
+        Session::start($request->secure);
+        if ($request->method === 'POST') {
+            Csrf::verify($request);
+        }
+
+        // Yönetici hesabı yoksa yalnızca kurulum ekranı açıktır.
+        $installed = Auth::isInstalled();
+        if ($request->path === '/kurulum') {
+            return $installed ? Response::redirect('/') : (new SetupController())->handle($request);
+        }
+        if (!$installed) {
+            return Response::redirect('/kurulum');
+        }
+        if ($request->path === '/giris') {
+            return (new AuthController())->login($request);
+        }
+        if (Auth::user() === null) {
+            return Response::redirect('/giris');
+        }
+
+        if ($request->path === '/cikis' && $request->method === 'POST') {
+            return (new AuthController())->logout();
+        }
+        if ($request->path === '/guncelleme') {
+            return (new UpdateController())->handle($request);
+        }
+        if (self::migrator()->pending() !== []) {
+            return Response::redirect('/guncelleme');
+        }
+
+        if ($request->path === '/ayarlar') {
+            return (new SettingsController())->handle($request);
+        }
+        if ($request->method !== 'GET') {
+            throw new HttpException(405, 'Bu işlem bu sayfada yapılamaz.');
+        }
+        if ($request->path === '/') {
+            return (new DashboardController())->index();
+        }
+        if (isset(Navigation::PLANNED[$request->path])) {
+            return (new SectionController())->show($request->path);
+        }
+        throw new HttpException(404, 'Aradığınız sayfa bulunamadı.');
+    }
+
+    private static function errorPage(int $status, string $message): Response
+    {
+        return Response::html(View::render('error', ['title' => 'Sayfa açılamadı', 'message' => $message], 'guest'), $status);
+    }
+}

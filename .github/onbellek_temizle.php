@@ -14,9 +14,14 @@ $temizlenen = 0;
 $basarisiz = 0;
 $acik = function_exists('opcache_invalidate') && filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOL);
 if ($acik) {
-    foreach (['', '/bet-kontrol', '/bet-kontrol/inc'] as $klasor) {
-        foreach (glob(__DIR__ . $klasor . '/*.php') ?: [] as $dosya) {
-            @opcache_invalidate($dosya, true) ? $temizlenen++ : $basarisiz++;
+    foreach ([__DIR__, dirname(__DIR__) . '/bet_app'] as $kok) {
+        if (!is_dir($kok)) {
+            continue;
+        }
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($kok, FilesystemIterator::SKIP_DOTS)) as $dosya) {
+            if ($dosya->getExtension() === 'php') {
+                @opcache_invalidate($dosya->getPathname(), true) ? $temizlenen++ : $basarisiz++;
+            }
         }
     }
 }
