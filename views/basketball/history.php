@@ -15,12 +15,14 @@
     <?php if ($rows === []): ?>
         <p class="muted"><?= $finished ? 'Henüz sonuçlanan NBA tahmini yok.' : 'Bekleyen NBA tahmini yok.' ?> <a href="/gunluk-analiz?spor=basketbol">Günlük Analiz'i aç</a></p>
     <?php else: ?>
+        <p class="muted">Bu sayfa bahis önerisi değil, modelin karnesidir. <?= $finished ? 'Yeşil çerçeve maçta gerçekleşen sonucu gösterir.' : 'Oynanabilir maçlar <a href="/gunluk-analiz?spor=deger">Bahis adayları</a> sayfasındadır.' ?> Başlamadan önceki son tahmin esas alınır.</p>
         <?php foreach ($rows as $row): $f = $row['features']; ?>
         <article class="pick">
             <a class="pick-match" href="/basketbol/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> <?= $finished ? (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '-' ?> <?= e($row['away']) ?></strong>
                 <span class="muted"><?= e(date('d.m.Y', (int) strtotime($row['match_date']))) ?> gecesi</span><?php require __DIR__ . '/../analysis/score.php'; ?></a>
             <?php require __DIR__ . '/pick.php'; ?>
             <span class="confidence">Tahmin: <?= e(local_time($row['created_at'], 'd.m H:i')) ?>, model <?= e($row['version']) ?></span>
+            <?php $side = $f['home_win'] >= 0.5 ? 'home' : 'away'; $favourite = $row[$side]; $hit = $finished && ($row['home_score'] > $row['away_score']) === ($side === 'home'); require __DIR__ . '/../analysis/record.php'; ?>
         </article>
         <?php endforeach; ?>
         <?php if ($page > 1 || $more): ?><nav class="pager" aria-label="Sayfalar">

@@ -38,7 +38,7 @@ final class OddsController
             'olasilik' => in_array($probability, self::PROBABILITIES, true) ? $probability : 0, 'deger' => isset(self::VALUES[$value]) ? $value : 0,
         ];
         return Response::html(View::render('odds/values', (new ValueService(App::db()))->find($filters) + [
-            'title' => 'Değer listesi', 'active' => '/gunluk-analiz', 'filters' => $filters, 'probabilities' => self::PROBABILITIES, 'values' => self::VALUES,
+            'title' => 'Bahis adayları', 'active' => '/gunluk-analiz', 'filters' => $filters, 'probabilities' => self::PROBABILITIES, 'values' => self::VALUES,
         ]));
     }
 

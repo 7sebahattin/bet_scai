@@ -2,34 +2,58 @@
 $currency = $bankroll['currency'] ?? 'TRY';
 $profitText = static fn (array $p): string => (int) $p['settled'] === 0 ? '-' : ((float) $p['profit'] > 0 ? '+' : '') . money($p['profit'], $currency);
 $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0.0) { 1 => 'gain', -1 => 'loss', default => '' };
+$with = static fn (string ...$states): array => array_values(array_filter($today, static fn (array $m): bool => in_array($m['decision']['state'], $states, true)));
+[$plays, $skips, $missing] = [$with('play'), $with('skip', 'weak'), count($with('none'))];
+$list = static function (array $rows): void { foreach ($rows as $row): $decision = $row['decision']; ?>
+    <article class="advice"><a class="pick-match" href="<?= isset($row['p_home']) ? '/futbol' : '/basketbol' ?>/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> - <?= e($row['away']) ?></strong><span class="muted"><?= e(local_time($row['kickoff_at'], 'd.m H:i')) ?>, <?= e($row['league'] ?? 'NBA') ?></span></a><?php require __DIR__ . '/../analysis/decision.php'; ?></article>
+<?php endforeach; };
 ?>
-<section class="stage">
+<section class="stage mb-4">
     <div>
-        <h1>Dashboard</h1>
-        <p>Güncel kasa</p>
-        <?php if ($bankroll !== null): ?>
-            <p class="stage-value"><?= e(money($bankroll['balance'], $currency)) ?></p>
-        <?php else: ?>
-            <p class="stage-value">Açılmadı</p>
-            <p><a href="/kasa">Kasa Yönetimi'nden başlangıç kasanızı girin</a></p>
-        <?php endif; ?>
+        <h1>Bugün ne yapmalıyım?</h1>
+        <p class="stage-value"><?= $plays !== [] ? count($plays) . ' bahis adayı' : ($skips !== [] ? 'Bugün oynama' : 'Şimdilik bekle') ?></p>
+        <p><?php if ($plays !== []): ?>Önümüzdeki 24 saatte iddaa oranı yeterince yüksek olan maçlar aşağıda.
+        <?php elseif ($skips !== []): ?>Önümüzdeki 24 saatte iddaa oranı olan <?= count($skips) ?> maça bakıldı, hiçbirinde oran yeterli değil.
+        <?php elseif ($missing > 0): ?>Önümüzdeki 24 saatte <?= $missing ?> maç var ama iddaa oranları henüz gelmedi. Oranlar her gün 09.00'dan sonra iner.
+        <?php else: ?>Önümüzdeki 24 saatte tahmini olan maç yok.<?php endif; ?></p>
     </div>
     <div class="balls" aria-hidden="true"><?= icon('futbol', 150) ?><?= icon('basketbol', 190) ?></div>
 </section>
-
-<dl class="score">
-    <div><dt>Bugünkü analiz</dt><dd><?= $analysesToday ?></dd></div>
-    <div><dt>Tahmin edilen maç</dt><dd><?= $predictionCount ?></dd></div>
-    <div><dt>Gerçek bahis</dt><dd><?= $betCount ?></dd></div>
-</dl>
-
+<?php if ($plays !== []): ?>
+<section class="panel mb-4">
+    <h2><?= icon('bahisler', 44) ?>Bahis adayları</h2>
+    <?php $list($plays); ?>
+    <p class="muted mt-3 mb-0">Modelin para kazandırdığı henüz kanıtlanmadı. Sanal kasalarda yeterli sonuç birikene kadar gerçek para yatırmamanız önerilir.</p>
+</section>
+<?php endif; ?>
 <div class="row g-4">
     <div class="col-xl-7">
         <section class="panel">
-            <h2><?= icon('tahminler', 44) ?>Son tahminler</h2>
-            <?php if ($predictions === [] && $nbaPredictions === []): ?>
-                <p class="muted">Henüz tahmin yok. İlk analiz çalışınca tahminler burada listelenir.</p>
-            <?php endif; if ($predictions !== []): ?>
+            <h2><?= icon('analiz', 44) ?>Oynamayın</h2>
+            <?php if ($skips === []): ?><p class="muted">Oranı yetersiz bulunan maç yok.</p><?php else: $list(array_slice($skips, 0, 5)); if (count($skips) > 5): ?>
+            <details class="more"><summary>Diğer <?= count($skips) - 5 ?> maçı göster</summary><?php $list(array_slice($skips, 5)); ?></details><?php endif; endif; ?>
+            <?php if ($missing > 0 && ($plays !== [] || $skips !== [])): ?><p class="muted mt-3 mb-0"><?= $missing ?> maçın iddaa oranı henüz yok, onlar için karar verilemiyor.</p><?php endif; ?>
+        </section>
+    </div>
+    <div class="col-xl-5">
+        <section class="panel">
+            <h2><?= icon('sanal', 44) ?>Sanal kasalar</h2>
+            <dl class="pairs">
+                <?php foreach (['iddaa' => 'iddaa oranlarıyla', 'piyasa' => 'Yurt dışı oranlarıyla'] as $code => $label): $a = $paper[$code]; $total = $a['balance'] + $a['waiting']; ?><div><dt><a href="/sanal-kasa?kasa=<?= $code ?>"><?= $label ?></a></dt><dd class="<?= $total > $a['initial_balance'] ? 'gain' : ($total < $a['initial_balance'] ? 'loss' : '') ?>"><?= e(money($total)) ?></dd></div><?php endforeach; ?>
+            </dl>
+            <h2 class="mt-4"><?= icon('kasa', 44) ?>Gerçek kasanız</h2>
+            <?php if ($bankroll === null): ?><p class="muted mb-0">Açılmadı. Gerçek bahis kaydedecekseniz <a href="/kasa">Kasa Yönetimi'nden</a> başlangıç tutarınızı girin.</p><?php else: ?>
+            <dl class="pairs mb-0">
+                <div><dt>Güncel kasa</dt><dd><?= e(money($bankroll['balance'], $currency)) ?></dd></div>
+                <?php foreach (['Bugün' => $profitDay, 'Bu ay' => $profitMonth, 'Toplam kazanç' => $profitTotal] as $label => $profit): ?><div><dt><?= $label ?></dt><dd class="<?= $profitClass($profit) ?>"><?= e($profitText($profit)) ?></dd></div><?php endforeach; ?>
+                <div><dt>Kaydedilen gerçek bahis</dt><dd><?= $betCount ?></dd></div>
+            </dl><?php endif; ?>
+        </section>
+    </div>
+    <div class="col-12">
+        <details class="panel fold"><summary>Son tahminler</summary>
+            <p class="muted">Modelin bugüne kadar tahmin ettiği maç: <?= $predictionCount ?>. Sizin bugün başlattığınız analiz: <?= $analysesToday ?>. Bu tablo bahis önerisi değildir.</p>
+            <?php if ($predictions !== []): ?>
                 <div class="table-responsive"><table class="table">
                     <thead><tr><th>Maç</th><th class="num">1</th><th class="num">X</th><th class="num">2</th><th class="num d-none d-sm-table-cell">2.5 Üst</th><th class="num">Skor</th></tr></thead>
                     <tbody><?php foreach ($predictions as $p): ?>
@@ -46,22 +70,10 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
                         <td class="num">%<?= number($f['home_win'] * 100, 0) ?></td><td class="num">%<?= number(100 - $f['home_win'] * 100, 0) ?></td><td class="num text-nowrap"><?= $p['score'] === null ? '-' : $p['score']['home'] . ' - ' . $p['score']['away'] ?></td></tr><?php endforeach; ?></tbody>
                 </table></div>
             <?php endif; ?>
-        </section>
-    </div>
-    <div class="col-xl-5">
-        <section class="panel">
-            <h2><?= icon('performans', 44) ?>Kazanç ve kayıp</h2>
-            <dl class="pairs">
-                <?php foreach (['Bugün' => $profitDay, 'Bu ay' => $profitMonth, 'Toplam' => $profitTotal] as $label => $profit): ?>
-                    <div><dt><?= $label ?></dt><dd class="<?= $profitClass($profit) ?>"><?= e($profitText($profit)) ?></dd></div>
-                <?php endforeach; ?>
-            </dl>
-            <p class="muted">Yalnızca sonuçlanmış gerçek bahisler sayılır, model tahminleri dahil değildir.</p>
-        </section>
+        </details>
     </div>
     <div class="col-12">
-        <section class="panel">
-            <h2><?= icon('kaynaklar', 44) ?>Veri kaynakları ve kota</h2>
+        <details class="panel fold"><summary>Veri kaynakları ve kota</summary>
             <div class="table-responsive"><table class="table">
                 <thead><tr><th>Kaynak</th><th>Durum</th><th>Son başarılı istek</th><th>Kullanım</th></tr></thead>
                 <tbody><?php foreach ($sources as $source): ?>
@@ -82,6 +94,6 @@ $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0
                     </tr>
                 <?php endforeach; ?></tbody>
             </table></div>
-        </section>
+        </details>
     </div>
 </div>

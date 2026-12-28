@@ -12,8 +12,10 @@ use App\Security\Auth;
 use App\Security\Session;
 use App\Services\FootballAnalysis;
 use App\Services\FootballService;
+use App\Services\PaperService;
 use App\Services\PredictionService;
 use App\Services\PredictionStore;
+use App\Services\ValueService;
 use DateTimeImmutable;
 
 final class AnalysisController
@@ -54,12 +56,13 @@ final class AnalysisController
         [$date, $leagues, $market, $minimum] = $this->filters($request->query(...), array_key_first($days) ?? $today);
         $leagues = $leagues ?: array_keys(DataFiles::LEAGUES);
         $version = $store->version('football');
+        $predictions = array_column((new PredictionService($db))->day($date, $leagues), null, 'id');
         return Response::html(View::render('analysis/index', [
             'title' => 'Günlük Analiz', 'active' => '/gunluk-analiz',
             'days' => $days, 'date' => $date, 'leagues' => $leagues, 'market' => $market, 'minimum' => $minimum,
             'allLeagues' => array_map(static fn (array $l): string => $l[0], DataFiles::LEAGUES), 'markets' => self::MARKETS, 'minimums' => self::MINIMUMS,
             'matches' => $football->dayMatches($date, $leagues),
-            'predictions' => array_column((new PredictionService($db))->day($date, $leagues), null, 'id'),
+            'predictions' => $predictions, 'decisions' => (new ValueService($db))->decisions($predictions),
             'waiting' => array_sum(array_column($football->leagueStatus(DataFiles::label(DataFiles::currentSeason())), 'waiting')),
             'version' => $version, 'evaluations' => $store->evaluations((int) $version['id']),
         ]));
@@ -74,7 +77,9 @@ final class AnalysisController
         $league = isset(DataFiles::LEAGUES[$request->query('lig')]) ? $request->query('lig') : null;
         $finished = $request->query('durum') === 'sonuclanan';
         $page = max(1, min(100, (int) $request->query('sayfa')));
-        return Response::html(View::render('predictions/index', $service->history($league, $finished, $page) + [
+        $history = $service->history($league, $finished, $page);
+        return Response::html(View::render('predictions/index', $history + [
+            'played' => (new PaperService(App::db()))->played(array_map(intval(...), array_column($history['rows'], 'id'))),
             'title' => 'Tahmin Geçmişi', 'active' => '/tahminler', 'league' => $league, 'finished' => $finished, 'page' => $page,
             'leagues' => array_map(static fn (array $l): string => $l[0], DataFiles::LEAGUES), 'summary' => $service->summary($league),
         ]));

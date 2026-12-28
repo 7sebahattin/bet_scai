@@ -2,13 +2,19 @@
 
 Değer görülen bahisleri kendiliğinden "oynar" ve sonuçlandırır (`PaperService`). Gerçek para kullanmaz, bahis sitesine bağlanmaz, gerçek kasa ve bahis tablolarına dokunmaz.
 
+## İki kasa
+
+`paper_accounts.source`: `iddaa` (elle yazılan oran varsa o, yoksa iddaa'nın standart oranı) ve `piyasa` (yabancı sitelerin ortalaması, `AVG`). Kuralları aynı, paraları ve denemeleri ayrıdır. Piyasa kasası yalnızca kıyas içindir. Göç 016 ile 28.12.2026'da ayrıldı.
+
+Oynama kararı tek yerdedir: `Decision`. Ana sayfa, analiz, maç sayfası ve sanal kasalar aynı kararı kullanır: seçeneğin değeri hem modele hem model ile piyasanın ortasına göre artıda, veri yeterli olmalı. `needed` bunun için gereken en düşük orandır.
+
 ## Kurallar
 
 - Olasılık p: model ile marjsız piyasa olasılığının ortalaması.
 - Tam Kelly: `(p x (oran - 1) - q) / ((oran - 1) x (p + q))`; q kaybetme olasılığı, iade hesaptan çıkar.
 - Tutar: tam Kelly'nin dörtte biri. Tek bahis kasanın en çok %2'si, 24 saatte toplam en çok %10'u.
-- 24 saat içinde başlayan, oranı 9 saatten yeni maçlar. Maç başına tek bahis: temkinli değeri en yüksek seçenek. Verisi az olan (güveni düşük) maç oynanmaz.
-- Elle yazılan oran varsa o, yoksa iddaa'nın standart oranı kullanılır; ikisi de yoksa maç oynanmaz. 28.12.2026'ya kadar piyasa ortalamasıyla oynuyordu; o bahisler ayrı deneme olarak kalmalı.
+- 24 saat içinde başlayan, oranı 9 saatten yeni maçlar. Maç başına tek bahis: iki değerden düşük olanı en yüksek seçenek. Verisi az olan (güveni düşük) maç oynanmaz.
+- Kasanın kaynağında oran yoksa maç oynanmaz.
 - Olasılıktaki piyasa payı ve son orana üstünlük Pinnacle ya da piyasa ortalamasından gelir. Onlar yoksa piyasa olasılığı iddaa oranının kendisinden hesaplanır, son orana üstünlük ise hesaplanamaz; bu durumda olumlu karar çıkmaz. Bahis bir kez oynanır, sonradan değişmez.
 - Ertelenen maç iadedir; düzelen skor yeniden hesaplanır.
 - Her otomatik turda ve sayfa açılınca çalışır.

@@ -13,14 +13,14 @@ $totals = $evaluations['TOTAL'] ?? null;
     <?php foreach ($days as $day => $count): $text = explode(' ', long_date($day)); ?><a href="/gunluk-analiz?spor=basketbol&amp;tarih=<?= e($day) ?>"<?= $day === $date ? ' aria-current="page"' : '' ?>><b><?= e($text[0] . ' ' . $text[1]) ?></b><span><?= e($text[3]) ?>, <?= (int) $count ?> maç</span></a><?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<section class="panel mb-4">
+<details class="panel fold mb-4"<?= $predictions === [] ? ' open' : '' ?>><summary>Başka gün seç ya da yeniden analiz et</summary>
     <form method="post" action="/gunluk-analiz" class="filters"><?= csrf_field() ?><input type="hidden" name="spor" value="basketbol">
         <div><label for="tarih">Maç gecesi</label><input class="form-control" type="date" id="tarih" name="tarih" value="<?= e($date) ?>" required></div>
         <div><label for="olasilik">Favorinin en az olasılığı</label><select class="form-select" id="olasilik" name="olasilik"><?php foreach ($minimums as $value): ?><option value="<?= $value ?>"<?= $value === $minimum ? ' selected' : '' ?>><?= $value === 0 ? 'Sınır yok' : '%' . $value ?></option><?php endforeach; ?></select></div>
         <button class="btn btn-main">Analizi başlat</button>
     </form>
     <p class="muted mt-3 mb-0">Tarih ABD'ye göredir; maçların çoğu Türkiye saatiyle ertesi sabaha karşı oynanır.</p>
-</section>
+</details>
 <section class="panel mb-4">
     <h2><?= icon('basketbol', 44) ?><?= e(long_date($date)) ?> gecesi</h2>
     <?php if ($matches === []): ?>
@@ -31,13 +31,14 @@ $totals = $evaluations['TOTAL'] ?? null;
     <?php elseif ($shown === []): ?>
         <p class="muted">Bu filtreye uyan tahmin yok. En az olasılığı düşürün.</p>
     <?php else: ?>
-        <p class="muted">Yüzde kazanma olasılığı, altındaki sayı adil orandır. Handikap ve toplam çizginizi denemek için maçı açın.</p>
+        <p class="muted">Karar her maçın altında yazar. Yüzde, modele göre kazanma ihtimalidir; en yüksek yüzde oynanacak bahis demek değildir, oranın da yeterli olması gerekir.</p>
         <?php foreach ($shown as $row): $f = $row['features']; ?>
         <article class="pick">
             <a class="pick-match" href="/basketbol/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> - <?= e($row['away']) ?></strong>
                 <span class="muted"><?= $row['kickoff_at'] !== null ? e(local_time($row['kickoff_at'], 'd.m H:i')) : '' ?><?= $row['status'] === 'finished' ? ', sonuç ' . (int) $row['home_score'] . ' - ' . (int) $row['away_score'] : '' ?></span><?php require __DIR__ . '/../analysis/score.php'; ?></a>
             <?php require __DIR__ . '/pick.php'; ?>
             <span class="confidence <?= e($row['confidence']) ?>"><?= $confidence[$row['confidence']] ?></span>
+            <?php if (isset($decisions[(int) $row['id']])) { $decision = $decisions[(int) $row['id']]; require __DIR__ . '/../analysis/decision.php'; } ?>
         </article>
         <?php endforeach; ?>
         <?php if (count($predictions) < count($matches)): ?><p class="muted mt-3 mb-0"><?= count($matches) - count($predictions) ?> maç analiz edilmemiş.</p><?php endif; ?>

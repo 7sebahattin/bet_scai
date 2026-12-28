@@ -146,7 +146,7 @@ $book->save($football_match, 'AVG', '1X2', 0.0, ['HOME' => 1.9, 'DRAW' => 3.7, '
 check(array_column($read($football_match), 'code')[1] === 'iddaa' && $read($football_match)[2]['options']['HOME']['odds'] === 1.9, 'son oran geçerlidir');
 $filters = ['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => 0];
 $found = (new ValueService($db))->find($filters);
-check($found['matches'] === 1 && $found['priced'] === 1 && array_column($found['rows'], 'odds') === [2.4, 2.0], 'değer listesi: elle girilen oran öncelikli');
+check($found['matches'] === 1 && $found['priced'] === 1 && array_column($found['rows'], 'odds') === [2.4], 'değer listesi: elle girilen oran öncelikli, piyasaya göre ekside olan girmez');
 check((new ValueService($db))->find(['en_cok' => 2.3, 'deger' => -100] + $filters)['rows'][0]['side'] === 'UNDER', 'oran sınırı');
 
 // NBA olasılıkları

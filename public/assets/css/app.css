@@ -219,3 +219,22 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .log{max-height:20rem;overflow:auto;margin:.6rem 0 0;padding:0;list-style:none;font-size:.88rem;overflow-wrap:anywhere}
 .log li{padding:.4rem 0;border-bottom:1px solid var(--bs-border-color)}
 .checks dd{flex:none}
+/* Kararlar */
+.decision{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;grid-column:1/-1}
+.decision p{margin:0;flex:1 1 260px}
+.verdict{flex:none;min-width:7.6rem;text-align:center;font-weight:750;padding:.35rem .8rem;border-radius:10px;border:2px solid var(--bs-border-color);color:var(--muted)}
+.play .verdict{background:var(--gain);border-color:var(--gain);color:var(--panel)}
+.skip .verdict,.weak .verdict{border-color:var(--loss);color:var(--loss)}
+.advice{display:grid;gap:.5rem;padding:1rem 0;border-top:1px solid var(--bs-border-color)}
+.advice .pick-match{grid-row:auto}
+.record{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;margin:0;color:var(--muted)}.record b{color:var(--bs-body-color)}.record b.gain{color:var(--gain)}.record b.loss{color:var(--loss)}
+.more{margin-top:1rem}.more summary,.fold summary{cursor:pointer;font-weight:650;min-height:44px;display:list-item;padding:.6rem 0}
+.shell>main>.fold{height:auto}.fold{padding-block:.6rem}.fold[open]{padding-bottom:1.4rem}
+.lead-text{max-width:70ch;color:var(--muted)}
+.section-title{font-size:1.5rem;font-weight:750;margin:2rem 0 1rem}
+.vaults{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.vault{display:grid;gap:.3rem;align-content:start;padding:1.3rem 1.5rem;border-radius:20px;border:2px solid var(--bs-border-color);background:var(--panel);text-decoration:none;color:var(--bs-body-color)}
+.vault strong{font-size:1.15rem}.vault .amount{font-size:clamp(1.6rem,3.4vw,2.4rem);font-weight:800;font-stretch:85%;line-height:1.15;font-variant-numeric:tabular-nums}
+.vault span:not(.gain,.loss){color:var(--muted)}
+.vault.iddaa strong{color:var(--tone-text)}.vault[aria-current]{border-color:var(--bar-home)}.vault.iddaa[aria-current]{border-color:#ffc61a;background:var(--tone)}
+@media(max-width:700px){.vaults{grid-template-columns:1fr;gap:.8rem}}

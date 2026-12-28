@@ -1,4 +1,5 @@
 <?php
+use App\Odds\Decision;
 use App\Odds\OddsBook;
 
 /** Beklenen: $match, $prediction, $odds (OddsBook::read çıktısından bu maçın oranları), $sites, $football. */
@@ -9,30 +10,32 @@ $signed = static fn (?float $v): string => $v === null ? '-' : ($v >= 0 ? '+%' :
 $tone = static fn (?float $v): string => $v === null ? '' : ($v > 0 ? 'gain' : 'loss');
 $input = static fn (string $name, string $label): string => '<div><label for="' . $name . '">' . e($label) . '</label><input class="form-control" id="' . $name . '" name="' . $name . '" inputmode="decimal" autocomplete="off"></div>';
 $sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması (kıyas için)', 'pinnacle' => 'Pinnacle, yabancı site (kıyas için)'];
+$playable = Decision::groups($odds, 'iddaa');
 ?>
 <section class="panel mb-4" id="oranlar">
-    <h2><?= icon('bahisler', 44) ?>Oranlar ve değer</h2>
+    <h2><?= icon('bahisler', 44) ?>Bütün oranlar</h2>
     <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maçın iddaa oranı henüz yok. Maç bültene girince 09.00\'dan sonraki günlük okumada eklenir.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
     <?php else: ?>
     <?php if ($open && !array_any($odds, static fn (array $g): bool => $g['code'] === 'iddaa')): ?><div class="alert alert-warning"><strong>Bu maçın iddaa oranı henüz yok.</strong> Aşağıdaki yabancı oranlar yalnızca kıyas içindir. iddaa oranı, maç bültene girince 09.00'dan sonraki günlük okumada eklenir.</div><?php endif; ?>
     <?php foreach ($titles as $code => $title): $groups = array_filter($odds, static fn (array $g): bool => $g['market'] === $code); if ($groups === []) { continue; } ?>
     <h3><?= $title ?></h3>
     <div class="table-responsive"><table class="table value-table">
-        <thead><tr><th>Seçenek</th><th class="num">Oran</th><th class="num">Piyasa</th><th class="num">Model</th><th class="num">Değer</th><th class="num">Temkinli değer</th><?= $open ? '<th><span class="visually-hidden">İşlem</span></th>' : '' ?></tr></thead>
+        <thead><tr><th>Seçenek</th><th class="num">Oran</th><th class="num">Gereken en az</th><th class="num">Modele göre</th><th class="num">Piyasaya göre</th><th class="num">Değer</th><th>Karar</th><?= $open ? '<th><span class="visually-hidden">İşlem</span></th>' : '' ?></tr></thead>
         <?php foreach ($groups as $group): ?>
         <tbody<?= $group['code'] === 'iddaa' ? ' class="iddaa"' : '' ?>>
-            <tr class="group"><th colspan="7" scope="rowgroup"><?= e($sources[$group['code']] ?? $group['bookmaker'] . ' (sizin yazdığınız)') ?>, <?= e(local_time($group['captured_at'], 'd.m H:i')) ?><?= $group['margin'] === null ? '' : ', marj %' . number($group['margin'] * 100, 1) ?></th></tr>
+            <tr class="group"><th colspan="8" scope="rowgroup"><?= e($sources[$group['code']] ?? $group['bookmaker'] . ' (sizin yazdığınız)') ?>, <?= e(local_time($group['captured_at'], 'd.m H:i')) ?><?= $group['margin'] === null ? '' : ', marj %' . number($group['margin'] * 100, 1) ?></th></tr>
             <?php foreach ($group['options'] as $side => $o): ?><tr>
                 <td><?= e(OddsBook::label($code, $side, $o['line'], $match['home'], $match['away'])) ?></td><td data-label="Oran" class="num"><strong><?= number($o['odds']) ?></strong></td>
-                <td data-label="Piyasa" class="num"><?= $percent($o['market']) ?></td><td data-label="Model" class="num"><?= $percent($o['p']) ?></td>
-                <td data-label="Değer" class="num <?= $tone($o['ev']) ?>"><?= $signed($o['ev']) ?></td><td data-label="Temkinli değer" class="num <?= $tone($o['safe_ev']) ?>"><?= $signed($o['safe_ev']) ?></td>
+                <?php $value = Decision::value($o); $needed = Decision::needed($o); $plays = $prediction !== null && Decision::plays($o, $prediction['confidence']); ?><td data-label="Gereken en az" class="num"><?= $needed === null ? '-' : number($needed) ?></td>
+                <td data-label="Modele göre" class="num"><?= $percent($o['p']) ?></td><td data-label="Piyasaya göre" class="num"><?= $percent($o['market']) ?></td><td data-label="Değer" class="num <?= $tone($value) ?>"><?= $signed($value) ?></td>
+                <td data-label="Karar"><?= !in_array($group, $playable, true) ? 'Kıyas' : ($value === null ? '-' : ($plays ? '<strong class="gain">Oynanabilir</strong>' : 'Oynama')) ?></td>
                 <?php if ($open): ?><td class="act"><a href="/bahisler/ekle?<?= e(http_build_query(['mac' => $match['id'], 'secim' => "$code:$side", 'cizgi' => str_replace('.', ',', (string) $o['line'])] + ($group['is_manual'] || $group['code'] === 'iddaa' ? ['oran' => str_replace('.', ',', (string) $o['odds']), 'site' => $group['code'] === 'manual' ? '' : $group['bookmaker']] : []))) ?>">Bahis kaydet</a></td><?php endif; ?>
             </tr><?php endforeach; ?>
         </tbody>
         <?php endforeach; ?>
     </table></div>
     <?php endforeach; ?>
-    <p class="muted mt-3"><strong>Değer</strong>, model haklıysa 100 liralık bahsin uzun vadede ortalama getirisidir. <strong>Temkinli değer</strong> modelle piyasanın ortasını alır; ikisi de artıda değilse seçenek değerli sayılmaz. %10'dan büyük değer çoğu zaman modelin bilmediği bir haberi (sakatlık, kadro) gösterir.</p>
+    <p class="muted mt-3"><strong>Oran, gereken en az orandan yüksekse</strong> bahis oynanabilir. Yüzdeler, bahsin modele ve bahis piyasasına göre tutma ihtimalidir. Değer, 100 liralık bahsin uzun vadede ortalama kaç lira kazandırıp kaybettireceğidir; %10'dan büyükse çoğu zaman modelin bilmediği bir sakatlık ya da kadro haberi vardır.</p>
     <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa elle girebilirsiniz.</p><?php endif; ?>
     <?php endif; ?>
     <?php if ($prediction === null && $odds !== []): ?><p class="muted">Değer hesabı için önce maçı analiz edin.</p><?php endif; ?>

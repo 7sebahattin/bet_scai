@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Odds\Decision;
 use App\Odds\IddaaBulletin;
 use App\Odds\OddsBook;
 
@@ -32,17 +33,17 @@ final class ValueService
         $compared = 0;
         foreach ((new OddsBook($this->db))->read($predictions) as $id => $groups) {
             $m = $predictions[$id];
+            $playable = Decision::groups($groups, 'iddaa');
             foreach ($groups as $group) {
                 $iddaa = $group['code'] === IddaaBulletin::SOURCE;
                 if (!$iddaa && !$group['is_manual']) {
                     continue;
                 }
                 $priced[$id] = true;
-                // Kazanan (0 çizgisi) ile handikap ayrı marketlerdir.
-                $covered = $iddaa && array_any($groups, static fn (array $g): bool => $g['is_manual'] && $g['market'] === $group['market'] && ($g['line'] === 0.0) === ($group['line'] === 0.0));
+                $covered = !in_array($group, $playable, true);
                 $average = array_find($groups, static fn (array $g): bool => $g['code'] === 'AVG' && $g['market'] === $group['market'] && $g['line'] === $group['line']);
                 foreach ($group['options'] as $side => $o) {
-                    $row = $o + ['average' => $average['options'][$side]['odds'] ?? null, 'side' => $side, 'match_id' => $id, 'football' => isset($m['p_home']), 'home' => $m['home'], 'away' => $m['away'], 'kickoff_at' => $m['kickoff_at'], 'match_date' => $m['match_date'],
+                    $row = $o + ['value' => Decision::value($o) ?? $o['ev'], 'needed' => Decision::needed($o), 'plays' => Decision::plays($o, $m['confidence']), 'average' => $average['options'][$side]['odds'] ?? null, 'side' => $side, 'match_id' => $id, 'football' => isset($m['p_home']), 'home' => $m['home'], 'away' => $m['away'], 'kickoff_at' => $m['kickoff_at'], 'match_date' => $m['match_date'],
                         'league' => $m['league'] ?? 'NBA', 'market_code' => $group['market'], 'bookmaker' => $group['bookmaker'], 'is_manual' => $group['is_manual'], 'captured_at' => $group['captured_at'], 'confidence' => $m['confidence']];
                     if ($iddaa && $row['average'] !== null && min($group['captured_at'], $average['captured_at']) >= $fresh) {
                         $compared++;
@@ -51,14 +52,41 @@ final class ValueService
                             $above[] = $row + ['market_ev' => $o['odds'] * $o['market'] - 1];
                         }
                     }
-                    if (!$covered && $o['p'] !== null && $o['odds'] >= ($filters['en_az'] ?? 0) && $o['odds'] <= ($filters['en_cok'] ?? INF) && 100 * $o['p'] >= $filters['olasilik'] && 100 * $o['ev'] >= $filters['deger']) {
+                    if (!$covered && $o['p'] !== null && $o['odds'] >= ($filters['en_az'] ?? 0) && $o['odds'] <= ($filters['en_cok'] ?? INF) && 100 * $o['p'] >= $filters['olasilik'] && 100 * $row['value'] >= $filters['deger']) {
                         $rows[] = $row;
                     }
                 }
             }
         }
-        usort($rows, static fn (array $a, array $b): int => $b['ev'] <=> $a['ev']);
+        usort($rows, static fn (array $a, array $b): int => $b['value'] <=> $a['value']);
         usort($above, static fn (array $a, array $b): int => $b['market_ev'] <=> $a['market_ev']);
         return ['rows' => $rows, 'above' => $above, 'compared' => $compared, 'matches' => count($predictions), 'priced' => count($priced)];
+    }
+
+    /**
+     * Başlamamış maçların iddaa oranına göre kararı.
+     *
+     * @param array<int, array<string, mixed>> $predictions Maç => tahmin
+     * @return array<int, array<string, mixed>> Maç => Decision::make çıktısı; başlamış maçlar yoktur
+     */
+    public function decisions(array $predictions): array
+    {
+        $now = utc_now();
+        $open = array_filter($predictions, static fn (array $m): bool => $m['status'] === 'scheduled' && ($m['kickoff_at'] === null || $m['kickoff_at'] > $now));
+        $odds = (new OddsBook($this->db))->read($open);
+        return array_map(static fn (array $m): array => Decision::make($odds[(int) $m['id']] ?? [], $m['confidence'], 'iddaa'), $open);
+    }
+
+    /** @return list<array<string, mixed>> Önümüzdeki 24 saatin tahminli maçları, kararlarıyla: önce oynanabilenler, sonra saat sırasıyla */
+    public function today(): array
+    {
+        $until = gmdate('Y-m-d H:i:s', time() + 86400);
+        $matches = array_filter((new PredictionService($this->db))->upcoming() + (new BasketballService($this->db))->upcoming(), static fn (array $m): bool => $m['kickoff_at'] !== null && $m['kickoff_at'] <= $until);
+        $rows = [];
+        foreach ($this->decisions($matches) as $id => $decision) {
+            $rows[] = $matches[$id] + ['decision' => $decision];
+        }
+        usort($rows, static fn (array $a, array $b): int => [$a['decision']['state'] !== 'play', $a['kickoff_at'], $a['id']] <=> [$b['decision']['state'] !== 'play', $b['kickoff_at'], $b['id']]);
+        return $rows;
     }
 }

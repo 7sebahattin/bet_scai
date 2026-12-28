@@ -5,11 +5,13 @@ namespace App\Services;
 
 use App\Analytics\Paired;
 use App\Core\Database;
+use App\Odds\Decision;
 use App\Odds\OddsBook;
 use App\Odds\Value;
 
 /**
  * Sanal kasa: değer görülen bahisleri Kelly tutarıyla kendiliğinden "oynar" ve sonuçlandırır.
+ * İki ayrı kasa vardır: biri iddaa, öteki yabancı sitelerin ortalama oranıyla oynar; kuralları aynıdır.
  * Hiçbir bahis sitesine bağlanmaz; gerçek kasa ve gerçek bahislere dokunmaz.
  */
 final class PaperService
@@ -23,32 +25,32 @@ final class PaperService
     /** Karar için gereken sonuçlanmış bahis */
     public const ENOUGH = 300;
     private const HOURS_AHEAD = 24;
-    /** iddaa oranı günde bir kez okunur; bundan eski oranla oynanmaz. */
+    /** Bundan eski oranla oynanmaz. */
     private const FRESH_HOURS = 9;
 
     public function __construct(private readonly Database $db)
     {
     }
 
-    /** @return array<string, mixed> Açık deneme: initial_balance, is_paused, balance (oynanabilir), waiting (bekleyen bahislerde) ve attempt (kaçıncı deneme) */
-    public function account(): array
+    /** @return array<string, mixed> Kaynağın açık denemesi: initial_balance, is_paused, balance (oynanabilir), waiting (bekleyen bahislerde) ve attempt (kaçıncı deneme) */
+    public function account(string $source): array
     {
-        return (array) $this->db->row("SELECT a.*, a.initial_balance + COALESCE(SUM(b.payout - b.stake), 0) AS balance, COALESCE(SUM(IF(b.status = 'pending', b.stake, 0)), 0) AS waiting, (SELECT COUNT(*) FROM paper_accounts) AS attempt
-            FROM paper_accounts a LEFT JOIN paper_bets b ON b.paper_account_id = a.id WHERE a.id = (SELECT MAX(id) FROM paper_accounts) GROUP BY a.id");
+        return (array) $this->db->row("SELECT a.*, a.initial_balance + COALESCE(SUM(b.payout - b.stake), 0) AS balance, COALESCE(SUM(IF(b.status = 'pending', b.stake, 0)), 0) AS waiting, (SELECT COUNT(*) FROM paper_accounts x WHERE x.source = a.source) AS attempt
+            FROM paper_accounts a LEFT JOIN paper_bets b ON b.paper_account_id = a.id WHERE a.id = (SELECT MAX(id) FROM paper_accounts WHERE source = ?) GROUP BY a.id", [$source]);
     }
 
-    public function pause(bool $paused): void
+    public function pause(string $source, bool $paused): void
     {
-        $this->db->run('UPDATE paper_accounts SET is_paused = ? WHERE id = ?', [(int) $paused, $this->account()['id']]);
+        $this->db->run('UPDATE paper_accounts SET is_paused = ? WHERE id = ?', [(int) $paused, $this->account($source)['id']]);
     }
 
     /** Yeni deneme başlatır; eskisinin kayıtları kalır. @return string|null Başlatılamadıysa nedeni */
-    public function restart(?float $balance): ?string
+    public function restart(string $source, ?float $balance): ?string
     {
         if ($balance === null || $balance < 100 || $balance > 10_000_000) {
             return 'Sanal kasa 100 ile 10.000.000 arasında olmalı.';
         }
-        $this->db->run('INSERT INTO paper_accounts (initial_balance, started_at) VALUES (?, ?)', [self::amount($balance), utc_now()]);
+        $this->db->run('INSERT INTO paper_accounts (source, initial_balance, started_at) VALUES (?, ?, ?)', [$source, self::amount($balance), utc_now()]);
         return null;
     }
 
@@ -60,34 +62,31 @@ final class PaperService
     }
 
     /**
-     * Şu anda oynanabilecek bahisler: maç başına temkinli değeri en yüksek seçenek.
+     * Şu anda oynanabilecek bahisler: maç başına değeri en yüksek seçenek.
      *
-     * @return array{bets: list<array<string, mixed>>, matches: int, priced: int} matches: 24 saat içinde başlayacak tahminli maç, priced: taze iddaa ya da elle yazılmış oranı olan
+     * @return array{bets: list<array<string, mixed>>, matches: int, priced: int} matches: 24 saat içinde başlayacak tahminli maç, priced: kaynağın taze oranı olan
      */
-    public function candidates(): array
+    public function candidates(string $source): array
     {
         $now = utc_now();
         $until = gmdate('Y-m-d H:i:s', time() + self::HOURS_AHEAD * 3600);
-        $fresh = gmdate('Y-m-d H:i:s', time() - self::FRESH_HOURS * 3600);
-        $near = static fn (array $m): bool => $m['kickoff_at'] !== null && $m['kickoff_at'] > $now && $m['kickoff_at'] <= $until;
-        $predictions = (new PredictionService($this->db))->upcoming() + (new BasketballService($this->db))->upcoming();
-        $best = $priced = [];
-        foreach ((new ValueService($this->db))->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100])['rows'] as $r) {
-            if (!$near($r) || $r['captured_at'] < $fresh) {
-                continue;
-            }
-            $priced[$r['match_id']] = true;
-            // Verisi az olan maçta model güvenilmez, piyasa olasılığı bilinmeyen seçenekte de temkinli değer yoktur.
-            if ($r['confidence'] !== 'low' && $r['safe_ev'] !== null && $r['safe_ev'] > 0 && $r['safe_ev'] > ($best[$r['match_id']]['safe_ev'] ?? 0)) {
-                $probability = Value::blend($r['p'], $r['market'], $r['push']);
-                $best[$r['match_id']] = $r + ['probability' => $probability, 'kelly' => self::kelly($probability, $r['odds'], $r['push'])];
+        $matches = array_filter((new PredictionService($this->db))->upcoming() + (new BasketballService($this->db))->upcoming(), static fn (array $m): bool => $m['kickoff_at'] !== null && $m['kickoff_at'] > $now && $m['kickoff_at'] <= $until);
+        $bets = [];
+        $priced = 0;
+        foreach ((new OddsBook($this->db))->read($matches) as $id => $groups) {
+            $decision = Decision::make($groups, $matches[$id]['confidence'], $source, self::FRESH_HOURS);
+            $priced += (int) ($decision['state'] !== 'none');
+            if ($decision['state'] === 'play') {
+                $o = $decision['option'];
+                $probability = Value::blend($o['p'], $o['market'], $o['push']);
+                $bets[] = $o + ['match_id' => $id, 'probability' => $probability, 'kelly' => self::kelly($probability, $o['odds'], $o['push'])];
             }
         }
-        usort($best, static fn (array $a, array $b): int => $b['safe_ev'] <=> $a['safe_ev'] ?: $a['match_id'] <=> $b['match_id']);
-        return ['bets' => $best, 'matches' => count(array_filter($predictions, $near)), 'priced' => count($priced)];
+        usort($bets, static fn (array $a, array $b): int => $b['value'] <=> $a['value'] ?: $a['match_id'] <=> $b['match_id']);
+        return ['bets' => $bets, 'matches' => count($matches), 'priced' => $priced];
     }
 
-    /** Biten bahisleri sonuçlandırır ve uygun yeni bahisleri oynar. @return int Yeni bahis sayısı */
+    /** Biten bahisleri sonuçlandırır ve iki kasada uygun yeni bahisleri oynar. @return int Yeni bahis sayısı */
     public function run(): int
     {
         // Zamanlayıcı ile açık sayfa aynı anda çalışırsa ikincisi atlar.
@@ -96,7 +95,7 @@ final class PaperService
         }
         try {
             $this->settle();
-            return $this->place();
+            return array_sum(array_map($this->place(...), array_keys(Decision::SOURCES)));
         } finally {
             $this->db->value("SELECT RELEASE_LOCK('bet_paper')");
         }
@@ -120,9 +119,9 @@ final class PaperService
         }
     }
 
-    private function place(): int
+    private function place(string $source): int
     {
-        $account = $this->account();
+        $account = $this->account($source);
         if ($account['is_paused']) {
             return 0;
         }
@@ -134,7 +133,7 @@ final class PaperService
         $room = min($balance, self::MAX_DAY * $equity - $today);
         $played = array_flip(array_map(intval(...), array_column($this->db->rows('SELECT match_id FROM paper_bets WHERE paper_account_id = ?', [$id]), 'match_id')));
         $count = 0;
-        foreach ($this->candidates()['bets'] as $c) {
+        foreach ($this->candidates($source)['bets'] as $c) {
             $stake = floor(100 * min($room, $equity * min(self::MAX_BET, self::FRACTION * $c['kelly']))) / 100;
             if (isset($played[$c['match_id']]) || $stake < 0.01) {
                 continue;
@@ -156,6 +155,23 @@ final class PaperService
             FROM paper_bets b JOIN matches m ON m.id = b.match_id JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id
             JOIN market_selections x ON x.id = b.market_selection_id JOIN markets k ON k.id = x.market_id JOIN sports q ON q.id = k.sport_id
             WHERE b.paper_account_id = ? AND b.status " . ($settled ? '<>' : '=') . " 'pending' ORDER BY " . ($settled ? 'b.settled_at DESC, b.id DESC' : 'm.kickoff_at, b.id') . ' LIMIT ' . $limit, [$accountId]);
+    }
+
+    /**
+     * Maçlara oynanmış sanal bahisler, her kaynağın en son denemesinden.
+     *
+     * @param list<int> $matchIds
+     * @return array<int, array<string, array<string, mixed>>> Maç => kaynak => bahis
+     */
+    public function played(array $matchIds): array
+    {
+        $result = [];
+        foreach ($matchIds === [] ? [] : $this->db->rows('SELECT b.match_id, a.source, b.status, b.odds, b.stake, b.payout, b.line_value, k.code AS market, x.code AS side
+            FROM paper_bets b JOIN paper_accounts a ON a.id = b.paper_account_id JOIN market_selections x ON x.id = b.market_selection_id JOIN markets k ON k.id = x.market_id
+            WHERE b.match_id IN (' . implode(', ', array_fill(0, count($matchIds), '?')) . ') ORDER BY b.id', $matchIds) as $b) {
+            $result[(int) $b['match_id']][$b['source']] = $b;
+        }
+        return $result;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\App;
+use App\Odds\Decision;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -27,6 +28,8 @@ final class DashboardService
 
         return [
             'bankroll' => $bankroll,
+            'today' => (new ValueService($db))->today(),
+            'paper' => array_map(static fn (string $source): array => (new PaperService($db))->account($source), array_combine(array_keys(Decision::SOURCES), array_keys(Decision::SOURCES))),
             'analysesToday' => (int) $db->value('SELECT COUNT(*) FROM analysis_sessions WHERE started_at >= ? AND started_at < ? AND filters NOT LIKE \'%"otomatik"%\'', $day),
             'predictionCount' => (int) $db->value('SELECT COUNT(DISTINCT match_id) FROM predictions'),
             'betCount' => (int) $db->value('SELECT COUNT(*) FROM bets'),

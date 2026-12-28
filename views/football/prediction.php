@@ -3,6 +3,7 @@
 $row = $prediction;
 $market = '';
 $minimum = 0;
+$fair = true;
 $f = $prediction['features'];
 $percent = static fn (?float $p): string => $p === null ? '-' : '%' . number($p * 100, 0);
 $difference = static fn (float $v): string => ($v >= 1 ? '%' . number(($v - 1) * 100, 0) . ' fazla' : '%' . number((1 - $v) * 100, 0) . ' az');
@@ -27,8 +28,9 @@ $warnings[] = 'Sakatlık, kadro, xG ve kupa maçları modele dahil değil.';
     <p class="muted text-center">Skor tahmini, en olası maç sonucunun içinden seçilir. Tam tutma olasılığı yalnızca <?= $percent($s['probability']) ?>.</p>
     <?php $top = array_slice($s['scores'], 0, 5); else: $top = $f['scores']; endif; ?>
     <p class="mt-3">Gol beklentisi <strong><?= number($f['goals'][0]) ?> - <?= number($f['goals'][1]) ?></strong>. Bütün skorların en olasıları: <?= e(implode(', ', array_map(static fn (string $score, float $p): string => str_replace('-', "\u{a0}-\u{a0}", $score) . "\u{a0}(" . $percent($p) . ')', array_keys($top), $top))) ?>.</p>
-    <div class="row g-4">
-        <div class="col-xl-7"><h3 class="mt-0">Neden bu tahmin?</h3>
+    <details class="more"><summary>Neden bu tahmin?</summary>
+    <div class="row g-4 mt-1">
+        <div class="col-xl-7"><h3 class="mt-0">Takımların durumu</h3>
             <div class="table-responsive"><table class="table">
                 <thead><tr><th></th><th class="num"><?= e($match['home']) ?></th><th class="num"><?= e($match['away']) ?></th></tr></thead>
                 <tbody>
@@ -54,5 +56,6 @@ $warnings[] = 'Sakatlık, kadro, xG ve kupa maçları modele dahil değil.';
             <p class="muted mb-0"><?= e(local_time($prediction['created_at'])) ?> itibarıyla bilinen <?= number($f['league_matches'], 0) ?> lig maçıyla hesaplandı. Model <?= e($prediction['version']) ?>, kaynak: <?= e($prediction['source']['sources']) ?>.</p>
         </div>
     </div>
+    </details>
     <ul class="files"><?php foreach ($warnings as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul>
 </section>

@@ -11,6 +11,7 @@ $teamLink = static fn (string $side): string => '<a href="/basketbol/takim?id=' 
     <div class="side"><?= $teamLink('away') ?></div>
     <p><?= $match['stage'] === 'playoffs' ? 'Playoff, ' : '' ?><?= $match['kickoff_at'] !== null ? 'Türkiye saatiyle ' . e(long_date(local_time($match['kickoff_at'], 'Y-m-d')) . ' ' . local_time($match['kickoff_at'], 'H:i')) : e(long_date($match['match_date'])) . ' gecesi' ?><?= $match['status'] === 'postponed' ? '. Ertelendi.' : '' ?></p>
 </section>
+<?php require __DIR__ . '/../odds/verdict.php'; ?>
 <?php if ($prediction !== null): require __DIR__ . '/prediction.php'; elseif ($match['status'] === 'scheduled' && $match['match_date'] >= App\Basketball\NbaFiles::today()): ?>
 <p><a class="btn btn-main" href="/gunluk-analiz?spor=basketbol&amp;tarih=<?= e($match['match_date']) ?>">Bu gecenin maçlarını analiz et</a></p>
 <?php endif; ?>

@@ -17,7 +17,9 @@ use App\Security\Auth;
 use App\Security\Session;
 use App\Services\BasketballAnalysis;
 use App\Services\BasketballService;
+use App\Services\PaperService;
 use App\Services\PredictionStore;
+use App\Services\ValueService;
 use DateTimeImmutable;
 
 final class BasketballController
@@ -70,7 +72,7 @@ final class BasketballController
             $lines = ['handicap' => $handicap, 'total' => $total, 'spread' => NbaModel::handicap($f['margin'], $f['sd_margin'], $handicap), 'points' => NbaModel::total($f['total'], $f['sd_total'], $total)];
         }
         return $this->page('basketball/match', $match['home'] . ' - ' . $match['away'], [
-            'match' => $match, 'prediction' => $prediction, 'lines' => $lines,
+            'match' => $match, 'prediction' => $prediction, 'lines' => $lines, 'custom' => $request->query('handikap') . $request->query('toplam') !== '',
             'odds' => $book->read([(int) $match['id'] => $prediction])[(int) $match['id']] ?? [], 'sites' => $book->manualNames(),
             'teams' => array_map(fn (int $id): array => [
                 'stats' => $this->basketball->teamStats($id, (int) $match['season_id'], $match['match_date']), 'matches' => $this->basketball->lastMatches($id, $match['match_date'], 5),
@@ -91,9 +93,10 @@ final class BasketballController
         [$date, $minimum] = $this->filters($request->query(...), array_key_first($days) ?? $today);
         $store = new PredictionStore(App::db());
         $version = $store->version('basketball');
+        $predictions = $this->basketball->dayPredictions($date);
         return $this->page('basketball/analysis', 'Günlük Analiz', [
             'active' => '/gunluk-analiz', 'days' => $days, 'date' => $date, 'minimum' => $minimum, 'minimums' => self::MINIMUMS,
-            'matches' => $this->basketball->dayMatches($date), 'predictions' => $this->basketball->dayPredictions($date),
+            'matches' => $this->basketball->dayMatches($date), 'predictions' => $predictions, 'decisions' => (new ValueService(App::db()))->decisions($predictions),
             'waiting' => (int) ($this->basketball->status(DataFiles::label(DataFiles::currentSeason()))['waiting'] ?? 0), 'hasKey' => ApiKeys::get(NbaFiles::SOURCE) !== null,
             'version' => $version, 'evaluations' => $store->evaluations((int) $version['id']),
         ]);
@@ -103,7 +106,8 @@ final class BasketballController
     {
         $finished = $request->query('durum') === 'sonuclanan';
         $page = max(1, min(100, (int) $request->query('sayfa')));
-        return $this->page('basketball/history', 'Tahmin Geçmişi', $this->basketball->history($finished, $page) + ['active' => '/tahminler', 'finished' => $finished, 'page' => $page, 'summary' => $this->basketball->summary()]);
+        $history = $this->basketball->history($finished, $page);
+        return $this->page('basketball/history', 'Tahmin Geçmişi', $history + ['played' => (new PaperService(App::db()))->played(array_map(intval(...), array_column($history['rows'], 'id'))), 'active' => '/tahminler', 'finished' => $finished, 'page' => $page, 'summary' => $this->basketball->summary()]);
     }
 
     /** @param callable(string): string $read @return array{string, int} */

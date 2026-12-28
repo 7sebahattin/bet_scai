@@ -14,7 +14,7 @@ $result = $evaluations['1X2'] ?? null;
     <?php foreach ($days as $day => $count): $text = explode(' ', long_date($day)); ?><a href="/gunluk-analiz?tarih=<?= e($day) ?>"<?= $day === $date ? ' aria-current="page"' : '' ?>><b><?= e($text[0] . ' ' . $text[1]) ?></b><span><?= e($text[3]) ?>, <?= (int) $count ?> maç</span></a><?php endforeach; ?>
 </nav>
 <?php endif; ?>
-<section class="panel mb-4">
+<details class="panel fold mb-4"<?= $predictions === [] ? ' open' : '' ?>><summary>Başka gün seç ya da yeniden analiz et</summary>
     <form method="post" action="/gunluk-analiz" class="filters"><?= csrf_field() ?>
         <div><label for="tarih">Tarih</label><input class="form-control" type="date" id="tarih" name="tarih" value="<?= e($date) ?>" required></div>
         <fieldset><legend>Ligler</legend><?php foreach ($allLeagues as $code => $name): ?><label class="check"><input type="checkbox" name="lig_<?= e($code) ?>" value="1"<?= in_array($code, $leagues, true) ? ' checked' : '' ?>><?= e($name) ?></label><?php endforeach; ?></fieldset>
@@ -22,7 +22,7 @@ $result = $evaluations['1X2'] ?? null;
         <div><label for="olasilik">En az olasılık</label><select class="form-select" id="olasilik" name="olasilik"><?php foreach ($minimums as $value): ?><option value="<?= $value ?>"<?= $value === $minimum ? ' selected' : '' ?>><?= $value === 0 ? 'Sınır yok' : '%' . $value ?></option><?php endforeach; ?></select></div>
         <button class="btn btn-main">Analizi başlat</button>
     </form>
-</section>
+</details>
 <section class="panel mb-4">
     <h2><?= icon('analiz', 44) ?><?= e(long_date($date)) ?></h2>
     <?php if ($matches === []): ?>
@@ -33,7 +33,7 @@ $result = $evaluations['1X2'] ?? null;
     <?php elseif ($shown === []): ?>
         <p class="muted">Bu filtrelere uyan tahmin yok. En az olasılığı düşürüp analizi yeniden başlatabilirsiniz.</p>
     <?php else: ?>
-        <p class="muted">Yüzde modelin olasılığı, altındaki sayı adil orandır. Bahis oranı adil orandan yüksek değilse model o seçimde avantaj görmüyor demektir.</p>
+        <p class="muted">Karar her maçın altında yazar. Yüzde, modele göre tutma ihtimalidir; en yüksek yüzde oynanacak bahis demek değildir, oranın da yeterli olması gerekir.</p>
         <?php foreach ($shown as $row): ?>
         <article class="pick">
             <a class="pick-match" href="/futbol/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> - <?= e($row['away']) ?></strong>
@@ -41,6 +41,7 @@ $result = $evaluations['1X2'] ?? null;
             <?php if ($market !== 'toplam') { require __DIR__ . '/bar.php'; } ?>
             <?php require __DIR__ . '/options.php'; ?>
             <span class="confidence <?= e($row['confidence']) ?>"><?= $confidence[$row['confidence']] ?></span>
+            <?php if (isset($decisions[(int) $row['id']])) { $decision = $decisions[(int) $row['id']]; require __DIR__ . '/decision.php'; } ?>
         </article>
         <?php endforeach; ?>
         <?php if (count($predictions) < count($matches)): ?><p class="muted mt-3 mb-0"><?= count($matches) - count($predictions) ?> maç analiz edilmemiş.</p><?php endif; ?>
