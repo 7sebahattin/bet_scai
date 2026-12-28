@@ -96,6 +96,7 @@ istek "$a/sanal-kasa?kasa=piyasa" | grep 'value="durdur"' >/dev/null || hata 'ö
 bekle "$(gonder /sanal-kasa islem=yeniden kaynak=piyasa kasa=7.000)" 303 'yurt dışı kasası yeniden başlar'
 istek $a/sanal-kasa | grep '7.000,00 ₺' >/dev/null || hata 'iki kasa birlikte görünmüyor'
 istek $a/ | grep 'Bugün ne yapmalıyım' >/dev/null || hata 'günün kararı'
+istek $a/ | grep 'Sistem henüz bahis almadı' >/dev/null || hata 'alınan bahisler bölümü'
 bekle "$(gonder /modeller islem=ara spor=futbol)" 303 'arama isteği'
 istek $a/modeller | grep 'Yeterli sonuç yok' >/dev/null || hata 'az veriyle arama uyarısı'
 bekle "$(HEDEF=/modeller/adim gonder /modeller x=1)" 200 'arama adımı'

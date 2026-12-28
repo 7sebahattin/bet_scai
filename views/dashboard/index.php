@@ -1,4 +1,7 @@
 <?php
+use App\Odds\Decision;
+use App\Odds\OddsBook;
+
 $currency = $bankroll['currency'] ?? 'TRY';
 $profitText = static fn (array $p): string => (int) $p['settled'] === 0 ? '-' : ((float) $p['profit'] > 0 ? '+' : '') . money($p['profit'], $currency);
 $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0.0) { 1 => 'gain', -1 => 'loss', default => '' };
@@ -26,6 +29,20 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
     <p class="muted mt-3 mb-0">Modelin para kazandırdığı henüz kanıtlanmadı. Sanal kasalarda yeterli sonuç birikene kadar gerçek para yatırmamanız önerilir.</p>
 </section>
 <?php endif; ?>
+<section class="panel mb-4" id="alinanlar">
+    <h2><?= icon('sanal', 44) ?>Sistemin aldığı sanal bahisler</h2>
+    <?php if ($taken === []): ?><p>Sistem henüz bahis almadı. Oran gereken sınıra ulaşınca kendiliğinden alır ve burada saatiyle görünür.</p>
+    <?php else: ?><div class="table-responsive"><table class="table value-table">
+        <thead><tr><th>Maç</th><th>Aldığı bahis</th><th>Kasa</th><th class="num">Oran</th><th class="num">Tutar</th><th class="num">Durum</th></tr></thead>
+        <tbody><?php foreach ($taken as $b): $profit = $b['payout'] - $b['stake']; ?><tr>
+            <td><a href="<?= $b['sport'] === 'football' ? '/futbol' : '/basketbol' ?>/mac?id=<?= (int) $b['match_id'] ?>"><?= e($b['home']) ?> - <?= e($b['away']) ?></a><small>Maç <?= e(local_time($b['kickoff_at'], 'd.m H:i')) ?></small></td>
+            <td><strong><?= e(OddsBook::label($b['market'], $b['side'], (float) $b['line_value'], $b['home'], $b['away'])) ?></strong><small><?= e(local_time($b['placed_at'], 'd.m H:i')) ?> alındı</small></td>
+            <td data-label="Kasa"><?= Decision::SOURCES[$b['source']] ?></td><td data-label="Oran" class="num"><?= number($b['odds']) ?></td><td data-label="Tutar" class="num"><?= e(money($b['stake'])) ?></td>
+            <td data-label="Durum" class="num <?= $profit > 0 ? 'gain' : ($profit < 0 && $b['status'] === 'lost' ? 'loss' : '') ?>"><?= match ($b['status']) { 'pending' => 'Bekliyor', 'void' => 'İade', default => ($profit > 0 ? '+' : '') . e(money($profit)) } ?></td>
+        </tr><?php endforeach; ?></tbody>
+    </table></div><?php endif; ?>
+    <p class="muted mt-3 mb-0">iddaa oranları günde bir kez, 09.00'dan sonra okunur<?= $iddaaRead === null ? '' : '; son okuma ' . e(local_time($iddaaRead, 'd.m H:i')) ?>. Gün içindeki oran değişimi sonraki okumaya kadar görülmez. <a href="/sanal-kasa">Bütün sanal bahisler</a></p>
+</section>
 <div class="row g-4">
     <div class="col-xl-7">
         <section class="panel">

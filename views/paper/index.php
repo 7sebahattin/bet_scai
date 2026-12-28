@@ -24,7 +24,7 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
         <thead><tr><th>Maç</th><th>Seçenek</th><th class="num">Oran</th><th class="num">Olasılık</th><th class="num">Tutar</th><th class="num"><?= $settled ? 'Sonuç' : 'Kazanırsa' ?></th></tr></thead>
         <tbody><?php foreach ($bets as $b): $profit = $b['payout'] - $b['stake']; ?><tr>
             <td><a href="<?= $b['sport'] === 'football' ? '/futbol' : '/basketbol' ?>/mac?id=<?= (int) $b['match_id'] ?>"><?= e($b['home']) ?> <?= $settled && $b['home_score'] !== null ? (int) $b['home_score'] . ' - ' . (int) $b['away_score'] : '-' ?> <?= e($b['away']) ?></a><small><?= e(local_time($b['kickoff_at'], 'd.m H:i')) ?>, <?= e($b['league']) ?></small></td>
-            <td><?= e(OddsBook::label($b['market'], $b['side'], (float) $b['line_value'], $b['home'], $b['away'])) ?></td>
+            <td><?= e(OddsBook::label($b['market'], $b['side'], (float) $b['line_value'], $b['home'], $b['away'])) ?><small><?= e(local_time($b['placed_at'], 'd.m H:i')) ?> alındı</small></td>
             <td data-label="Oran" class="num"><strong><?= number($b['odds']) ?></strong></td>
             <td data-label="Olasılık" class="num">%<?= number($b['probability'] * 100, 0) ?><small>model %<?= number($b['model_probability'] * 100, 0) ?></small></td>
             <td data-label="Tutar" class="num"><?= e(money($b['stake'])) ?></td>

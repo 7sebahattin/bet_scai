@@ -64,6 +64,7 @@ check(array_column($abroad['bets'], 'match_id') === [$foreign] && $abroad['price
 check($paper->run() === 3 && $paper->run() === 0, 'her maça bir kez oynanır');
 $played = $paper->played([$m1, $foreign, $low]);
 check(array_keys($played[$m1]) === ['iddaa'] && array_keys($played[$foreign]) === ['piyasa'] && !isset($played[$low]) && (float) $paper->account('piyasa')['waiting'] === 200.0, 'iki kasa birbirine karışmaz');
+check(array_column($paper->latest(2), 'match_id') !== [] && count($paper->latest(2)) === 2 && array_count_values(array_column($paper->latest(9), 'source')) === ['piyasa' => 1, 'iddaa' => 2], 'son alınan bahisler');
 $own = (int) $paper->account('iddaa')['id'];
 $bet = $db->row('SELECT * FROM paper_bets WHERE match_id = ?', [$m1]);
 // Marjsız piyasa 0,461347; ortalama 0,530673; değer 0,114414; Kelly 0,104013; dörtte biri %2,6, sınır %2

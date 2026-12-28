@@ -147,6 +147,20 @@ final class PaperService
         return $count;
     }
 
+    /** @return list<array<string, mixed>> İki kasanın açık denemelerinde en son alınan bahisler, kaynağıyla */
+    public function latest(int $limit): array
+    {
+        $rows = [];
+        foreach (array_keys(Decision::SOURCES) as $source) {
+            $id = (int) $this->account($source)['id'];
+            foreach ([...$this->bets($id, false, 100), ...$this->bets($id, true, $limit)] as $b) {
+                $rows[] = $b + ['source' => $source];
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => [$b['placed_at'], $b['id']] <=> [$a['placed_at'], $a['id']]);
+        return array_slice($rows, 0, $limit);
+    }
+
     /** @return list<array<string, mixed>> */
     public function bets(int $accountId, bool $settled, int $limit): array
     {
