@@ -9,8 +9,8 @@ use DateTimeImmutable;
 use DateTimeZone;
 
 /**
- * iddaa.com bülteni. Sayfanın kendisinin okuduğu açık veriden günde bir kez alınır; giriş yapılmaz, engel aşılmaz.
- * Site isteği reddederse o gün bir daha sorulmaz.
+ * iddaa.com bülteni. Sayfanın kendisinin okuduğu açık veriden, yalnızca yakında maç varken alınır; giriş yapılmaz, engel aşılmaz.
+ * Site isteği reddederse 24 saat bir daha sorulmaz.
  */
 final class IddaaBulletin
 {
@@ -24,10 +24,16 @@ final class IddaaBulletin
         'E0' => [null, 'İngiltere Premier Lig'], 'SP1' => [129, 'İspanya La Liga'], 'D1' => [45, 'Almanya Bundesliga'],
         'I1' => [143, 'İtalya Serie A'], 'F1' => [381, 'Fransa Ligue 1'], 'NBA' => [138, 'ABD Amerika Basketbol Ligi'],
     ];
-    /** Türkiye saatiyle her gün bu saatten sonra bir kez okunur. Hiç okunmadıysa saat beklenmez. */
-    private const HOUR = 9;
-    private const HOURS_AHEAD = 36;
-    private const RETRY_HOURS = 3;
+    /** Türkiye saatiyle günün okuma saatleri. Hiç okunmadıysa saat beklenmez. */
+    public const TIMES = ['12:20', '15:20', '16:50', '18:20', '21:21', '22:22'];
+    /** Maça bu kadar dakika kala bir kez daha okunur... */
+    public const BEFORE_MINUTES = 30;
+    /** ...son okuma maçtan en çok bu kadar dakika önceyse gerek kalmaz. */
+    private const RECENT_MINUTES = 45;
+    /** Sabit saatte 24 saat, maç öncesinde 3 saat içinde maçı olan ligler okunur. */
+    private const HOURS_AHEAD = 24;
+    private const BEFORE_HOURS_AHEAD = 3;
+    private const RETRY_HOURS = 1;
     private const FOOTBALL_LINE = 2.5;
 
     /** @param array<string, array<string, mixed>> $records data_files kayıtları @return array<string, array<string, mixed>> */
@@ -36,16 +42,44 @@ final class IddaaBulletin
         $now ??= time();
         $at = static fn (int $time): string => gmdate('Y-m-d H:i:s', $time);
         $record = $records[self::KEY] ?? [];
-        $last = (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone('Europe/Istanbul'))->setTime(self::HOUR, 0);
-        $last = $last->getTimestamp() > $now ? $last->modify('-1 day') : $last;
-        if ((isset($record['imported_at']) && $record['imported_at'] >= $at($last->getTimestamp()))
+        $read = $record['imported_at'] ?? null;
+        $scheduled = $read === null || $read < $at(self::lastTime($now));
+        if ((!$scheduled && !self::beforeMatch($db, $now, strtotime($read . ' UTC')))
             || (isset($record['failed_at']) && $record['failed_at'] > $at($now - self::RETRY_HOURS * 3600))
             || (int) $db->value('SELECT COUNT(*) FROM data_sources WHERE code = ? AND is_active = 1', [self::SOURCE]) === 0
             || (int) $db->value('SELECT COUNT(*) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ? AND r.http_status IN (401, 403, 429) AND r.requested_at > ?', [self::SOURCE, $at($now - 86400)]) > 0) {
             return [];
         }
-        $leagues = self::leagues($db, $now, self::HOURS_AHEAD);
+        $leagues = self::leagues($db, $now, $scheduled ? self::HOURS_AHEAD : self::BEFORE_HOURS_AHEAD);
         return $leagues === [] ? [] : [self::KEY => ['source' => self::SOURCE, 'leagues' => $leagues, 'title' => 'iddaa oranları']];
+    }
+
+    /** Ekranda okuma saatleri: "12.20, 15.20 ve 22.22" */
+    public static function timesText(): string
+    {
+        $times = str_replace(':', '.', self::TIMES);
+        $last = array_pop($times);
+        return implode(', ', $times) . ' ve ' . $last;
+    }
+
+    /** Geçmiş son okuma saati; günün ilk saatinden önce dünün son saatidir. */
+    private static function lastTime(int $now): int
+    {
+        $today = (new DateTimeImmutable("@$now"))->setTimezone(new DateTimeZone('Europe/Istanbul'));
+        $times = [$today->modify('-1 day ' . self::TIMES[array_key_last(self::TIMES)])->getTimestamp()];
+        foreach (self::TIMES as $time) {
+            $times[] = $today->modify($time)->getTimestamp();
+        }
+        return max(array_filter($times, static fn (int $t): bool => $t <= $now));
+    }
+
+    /** Yarım saat içinde başlayacak ve oranı yakın zamanda okunmamış maç var mı? */
+    private static function beforeMatch(Database $db, int $now, int $read): bool
+    {
+        $codes = array_keys(self::LEAGUES);
+        return (int) $db->value("SELECT COUNT(*) FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id
+            WHERE m.status = 'scheduled' AND m.kickoff_at > ? AND m.kickoff_at <= ? AND l.code IN (" . implode(', ', array_fill(0, count($codes), '?')) . ')',
+            [gmdate('Y-m-d H:i:s', max($now, $read + self::RECENT_MINUTES * 60)), gmdate('Y-m-d H:i:s', $now + self::BEFORE_MINUTES * 60), ...$codes]) > 0;
     }
 
     /** @return list<string> Verilen saat içinde maçı olan ligler */

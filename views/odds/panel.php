@@ -14,7 +14,7 @@ $playable = Decision::groups($odds, 'iddaa');
 ?>
 <section class="panel mb-4" id="oranlar">
     <h2><?= icon('bahisler', 44) ?>Bütün oranlar</h2>
-    <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maçın iddaa oranı henüz yok. Maç bültene girince 09.00\'dan sonraki günlük okumada eklenir.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
+    <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maçın iddaa oranı henüz yok. Maça 24 saatten az kala, bültendeyse kendiliğinden eklenir.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
     <?php else: ?>
     <?php if ($open && !array_any($odds, static fn (array $g): bool => $g['code'] === 'iddaa')): ?><div class="alert alert-warning"><strong>Bu maçın iddaa oranı henüz yok.</strong> Aşağıdaki yabancı oranlar yalnızca kıyas içindir. iddaa oranı, maç bültene girince 09.00'dan sonraki günlük okumada eklenir.</div><?php endif; ?>
     <?php foreach ($titles as $code => $title): $groups = array_filter($odds, static fn (array $g): bool => $g['market'] === $code); if ($groups === []) { continue; } ?>
@@ -36,7 +36,7 @@ $playable = Decision::groups($odds, 'iddaa');
     </table></div>
     <?php endforeach; ?>
     <p class="muted mt-3"><strong>Oran, gereken en az orandan yüksekse</strong> bahis oynanabilir. Yüzdeler, bahsin modele ve bahis piyasasına göre tutma ihtimalidir. Değer, 100 liralık bahsin uzun vadede ortalama kaç lira kazandırıp kaybettireceğidir; %10'dan büyükse çoğu zaman modelin bilmediği bir sakatlık ya da kadro haberi vardır.</p>
-    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">iddaa oranı günde bir kez alınan standart orandır; sitenizde şu an gördüğünüz farklıysa elle girebilirsiniz.</p><?php endif; ?>
+    <?php if (array_any($odds, static fn (array $g): bool => !$g['is_manual'])): ?><p class="muted">iddaa oranı günde birkaç kez ve maçtan yarım saat önce alınan standart orandır; sitenizde şu an gördüğünüz farklıysa elle girebilirsiniz.</p><?php endif; ?>
     <?php endif; ?>
     <?php if ($prediction === null && $odds !== []): ?><p class="muted">Değer hesabı için önce maçı analiz edin.</p><?php endif; ?>
     <?php if ($open): ?>

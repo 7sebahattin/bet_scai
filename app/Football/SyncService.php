@@ -176,7 +176,7 @@ final class SyncService
         return (new NbaImporter($this->db))->import($games, $file['season']);
     }
 
-    /** Lig listesi ve maçı olan sporların bülteni: günde en çok üç istek. @param array<string, mixed> $file */
+    /** Lig listesi ve maçı olan sporların bülteni: bir okuma en çok üç istek. @param array<string, mixed> $file */
     private function importIddaa(int $sourceId, string $baseUrl, array $file): string
     {
         $get = fn (string $path): string => $this->download($sourceId, IddaaBulletin::SOURCE, $baseUrl . $path, $path);
@@ -192,7 +192,7 @@ final class SyncService
             $parts[] = "$league: " . (new OddsImporter($this->db))->import($list, $league, IddaaBulletin::SOURCE, true);
         }
         // Yarına kadar maçı olan lig bültende yoksa adı değişmiş olabilir; sessiz kalmasın.
-        $absent = array_diff(IddaaBulletin::leagues($this->db, time(), 12), array_keys($events));
+        $absent = array_diff(array_intersect($file['leagues'], IddaaBulletin::leagues($this->db, time(), 12)), array_keys($events));
         return trim(($absent === [] ? '' : 'Bültende bulunamayan lig: ' . implode(', ', $absent) . '. ') . implode(' ', $parts)) ?: 'Bültende liglerimizden maç yok.';
     }
 

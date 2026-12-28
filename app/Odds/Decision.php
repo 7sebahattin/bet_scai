@@ -8,8 +8,8 @@ final class Decision
 {
     /** Oran kaynakları. "iddaa" elle yazılan oranı da kapsar, "piyasa" yabancı sitelerin ortalamasıdır. */
     public const SOURCES = ['iddaa' => 'iddaa', 'piyasa' => 'Yurt dışı'];
-    /** iddaa oranı günde bir kez iner; bundan eski oranla karar verilmez. */
-    private const FRESH_HOURS = 26;
+    /** İki iddaa okuması arasında en çok 14 saat geçer (gece 22.22, öğlen 12.20); bundan eski oranla karar verilmez. */
+    private const FRESH_HOURS = 16;
 
     /** Seçenek hem modele hem model ile piyasanın ortasına göre artıda olmalı. Verisi az olan maçta modele güvenilmez. */
     public static function plays(array $option, string $confidence): bool

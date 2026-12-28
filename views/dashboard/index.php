@@ -1,5 +1,6 @@
 <?php
 use App\Odds\Decision;
+use App\Odds\IddaaBulletin;
 use App\Odds\OddsBook;
 
 $currency = $bankroll['currency'] ?? 'TRY';
@@ -17,7 +18,7 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
         <p class="stage-value"><?= $plays !== [] ? count($plays) . ' bahis adayı' : ($skips !== [] ? 'Bugün oynama' : 'Şimdilik bekle') ?></p>
         <p><?php if ($plays !== []): ?>Önümüzdeki 24 saatte iddaa oranı yeterince yüksek olan maçlar aşağıda.
         <?php elseif ($skips !== []): ?>Önümüzdeki 24 saatte iddaa oranı olan <?= count($skips) ?> maça bakıldı, hiçbirinde oran yeterli değil.
-        <?php elseif ($missing > 0): ?>Önümüzdeki 24 saatte <?= $missing ?> maç var ama iddaa oranları henüz gelmedi. Oranlar her gün 09.00'dan sonra iner.
+        <?php elseif ($missing > 0): ?>Önümüzdeki 24 saatte <?= $missing ?> maç var ama iddaa oranları henüz gelmedi. Oranlar her gün <?= IddaaBulletin::timesText() ?> saatlerinde okunur.
         <?php else: ?>Önümüzdeki 24 saatte tahmini olan maç yok.<?php endif; ?></p>
     </div>
     <div class="balls" aria-hidden="true"><?= icon('futbol', 150) ?><?= icon('basketbol', 190) ?></div>
@@ -41,7 +42,7 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
             <td data-label="Durum" class="num <?= $profit > 0 ? 'gain' : ($profit < 0 && $b['status'] === 'lost' ? 'loss' : '') ?>"><?= match ($b['status']) { 'pending' => 'Bekliyor', 'void' => 'İade', default => ($profit > 0 ? '+' : '') . e(money($profit)) } ?></td>
         </tr><?php endforeach; ?></tbody>
     </table></div><?php endif; ?>
-    <p class="muted mt-3 mb-0">iddaa oranları günde bir kez, 09.00'dan sonra okunur<?= $iddaaRead === null ? '' : '; son okuma ' . e(local_time($iddaaRead, 'd.m H:i')) ?>. Gün içindeki oran değişimi sonraki okumaya kadar görülmez. <a href="/sanal-kasa">Bütün sanal bahisler</a></p>
+    <p class="muted mt-3 mb-0">iddaa oranları her gün <?= IddaaBulletin::timesText() ?> saatlerinde ve maçlara <?= IddaaBulletin::BEFORE_MINUTES ?> dakika kala okunur<?= $iddaaRead === null ? '' : '; son okuma ' . e(local_time($iddaaRead, 'd.m H:i')) ?>. İki okuma arasındaki değişim görülmez. <a href="/sanal-kasa">Bütün sanal bahisler</a></p>
 </section>
 <div class="row g-4">
     <div class="col-xl-7">

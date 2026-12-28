@@ -1,3 +1,6 @@
+<?php
+use App\Odds\IddaaBulletin;
+?>
 <h1 class="page-title">Veri Kaynakları</h1>
 <?php if ($error !== null): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif; ?>
 <section class="panel sync mb-4"<?= $due > 0 ? ' data-sync' : '' ?>>
@@ -46,7 +49,7 @@
 </section>
 <section class="panel mb-4">
     <h2><?= icon('bahisler', 44) ?>iddaa oranları</h2>
-    <p>iddaa.com bülteni her gün saat 09.00'dan sonra bir kez okunur. Anahtar gerekmez. Standart oranlar kaydedilir; iddaa.com üyelerine verilen Kral Oran biraz daha yüksektir.</p>
+    <p>iddaa.com bülteni her gün <?= IddaaBulletin::timesText() ?> saatlerinde, ayrıca maçlara <?= IddaaBulletin::BEFORE_MINUTES ?> dakika kala okunur. Önümüzdeki 24 saatte maç yoksa hiç istek gitmez. Anahtar gerekmez. Standart oranlar kaydedilir; iddaa.com üyelerine verilen Kral Oran biraz daha yüksektir.</p>
     <p class="muted mb-0"><?php if (($iddaa['imported_at'] ?? null) === null): ?>Henüz oran alınmadı. İlk okuma, liglerimizde 36 saat içinde maç varsa sıradaki güncellemede yapılır.<?php else: ?>Son okuma <?= e(local_time($iddaa['imported_at'])) ?>. <?= e((string) $iddaa['message']) ?><?php endif; ?></p>
 </section>
 <?php if ($failures !== []): ?>

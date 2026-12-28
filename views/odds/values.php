@@ -1,4 +1,5 @@
 <?php
+use App\Odds\IddaaBulletin;
 use App\Odds\OddsBook;
 
 $signed = static fn (?float $v): string => $v === null ? '-' : ($v >= 0 ? '+%' : '-%') . number(abs($v) * 100, 1);
@@ -27,7 +28,7 @@ $table = static function (array $rows) use ($cells, $signed, $tone): void { ?>
     if ($plays !== []): $table($plays); ?>
     <p class="muted mt-3">Bu seçeneklerde oran, gereken en az orandan yüksek. Oynamadan önce sitede oranın hâlâ aynı olduğuna ve kadro haberlerine bakın. Modelin para kazandırdığı henüz kanıtlanmadı; önce <a href="/sanal-kasa">sanal kasaları</a> izleyin.</p>
     <?php elseif ($matches === 0): ?><p>Bekleyen tahmin yok. Tahminler maçlardan bir gün önce kendiliğinden yapılır.</p>
-    <?php elseif ($priced === 0): ?><p>Tahmini olan <?= $matches ?> maçın hiçbirinde iddaa oranı yok. Oranlar her gün 09.00'dan sonra iner.</p>
+    <?php elseif ($priced === 0): ?><p>Tahmini olan <?= $matches ?> maçın hiçbirinde iddaa oranı yok. Oranlar her gün <?= IddaaBulletin::timesText() ?> saatlerinde okunur.</p>
     <?php else: ?><p><strong>Şu an oynanacak bahis yok.</strong> iddaa oranı olan <?= $priced ?> maça bakıldı<?= $filtered ? ', seçtiğiniz süzgece uyan yeterli oran bulunmadı' : ', hiçbirinde oran yeterince yüksek değil' ?>. Böyle günlerde bahis oynamamak doğru karardır.</p><?php endif; ?>
     <?php if ($others !== []): ?><h3>Oynamayın</h3><?php $table($others); endif; ?>
     <details class="more"<?= $filtered ? ' open' : '' ?>><summary>Süzgeç</summary>
@@ -55,5 +56,5 @@ $table = static function (array $rows) use ($cells, $signed, $tone): void { ?>
         </tr><?php endforeach; ?></tbody>
     </table></div>
     <?php elseif ($compared > 0): ?><p class="muted mb-0">Karşılaştırılan <?= $compared ?> seçeneğin hiçbirinde iddaa oranı yabancı sitelerin ortalamasını geçmiyor.</p>
-    <?php else: ?><p class="muted mb-0">Karşılaştırılacak oran yok. Bunun için aynı maçın hem iddaa hem piyasa oranı gerekir. iddaa her gün 09.00'dan sonra kendiliğinden okunur, piyasa için <a href="/veri-kaynaklari#oranlar">ücretsiz oran anahtarı</a> gerekir. NBA'de handikap ve toplam yalnızca çizgi aynıysa karşılaştırılır.</p><?php endif; ?>
+    <?php else: ?><p class="muted mb-0">Karşılaştırılacak oran yok. Bunun için aynı maçın hem iddaa hem piyasa oranı gerekir. iddaa günde birkaç kez kendiliğinden okunur, piyasa için <a href="/veri-kaynaklari#oranlar">ücretsiz oran anahtarı</a> gerekir. NBA'de handikap ve toplam yalnızca çizgi aynıysa karşılaştırılır.</p><?php endif; ?>
 </section>

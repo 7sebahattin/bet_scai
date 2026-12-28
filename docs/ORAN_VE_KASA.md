@@ -3,8 +3,8 @@
 ## Oranlar
 
 - **Elle giriş** (maç sayfası): bahis sitenizin oranı. Değer listesinde öncelik bundadır.
-- **iddaa** (`app/Odds/IddaaBulletin.php`): iddaa.com bülten sayfasının okuduğu açık veri, günde bir kez, Türkiye saatiyle 09.00'dan sonra. Hiç okunmadıysa saat beklenmez. Belgeli ve resmi bir API değildir, haber verilmeden değişebilir ya da kapanabilir.
-  - Bir okuma en çok üç istektir. Giriş, çerez veya tarayıcı taklidi yoktur. Hata olursa üç saat, istek reddedilirse (401, 403, 429) 24 saat beklenir.
+- **iddaa** (`app/Odds/IddaaBulletin.php`): iddaa.com bülten sayfasının okuduğu açık veri. Türkiye saatiyle 12.20, 15.20, 16.50, 18.20, 21.21 ve 22.22'de, ayrıca maça 30 dakika kala (son okuma maçtan en çok 45 dakika önceyse gerek kalmaz). Zamanlayıcı 15 dakikada bir çalıştığı için okuma en çok 15 dakika gecikir. Önümüzdeki 24 saatte maç yoksa istek gitmez. Hiç okunmadıysa saat beklenmez. Belgeli ve resmi bir API değildir, haber verilmeden değişebilir ya da kapanabilir.
+  - Bir okuma en çok üç istektir. Giriş, çerez veya tarayıcı taklidi yoktur. Hata olursa bir saat, istek reddedilirse (401, 403, 429) 24 saat beklenir.
   - Standart oran (`wodd`) saklanır, Kral Oran (`odd`) saklanmaz. 1.00 olan ve kapalı oyunlar atlanır.
   - Adlar Türkçe olduğu için, aynı ligde ve en çok 3 saat farkla başlayan tek maçta bir takımın adının tutması yeter. Bu maçlar işlem mesajında yazar.
   - 27.12.2026 bülteninde marj ortalaması standart oranda yaklaşık %25, Kral Oran'da %22 idi.
@@ -12,7 +12,7 @@
   - "iddaa piyasanın üstünde" listesi: aynı seçenek ve çizgide iddaa oranı piyasa ortalamasından yüksekse; iki oran da en çok 24 saatlik. Piyasaya göre değer = iddaa oranı x marjsız piyasa olasılığı - 1.
   - Kapatmak için: `UPDATE data_sources SET is_active = 0 WHERE code = 'iddaa'`.
 - **The Odds API** (isteğe bağlı, ücretsiz plan ayda 500 kredi): Pinnacle ve piyasa ortalaması saklanır, tek tek şirketler saklanmaz. Borsalar ve en az üç şirketin vermediği çizgiler ortalamaya girmez.
-- Maçına 24 saatten az kalan lig sorulur, 8 saatte bir yenilenir. Futbol 2, NBA 3 kredi harcar. Kalan kredi ayın kalan günlerine bölünür; günlük pay dolunca o gün istek gitmez. Ücretli plana geçiş yoktur.
+- Maçına 24 saatten az kalan lig sorulur, 8 saatte bir yenilenir. Futbol 2, NBA 3 kredi harcar. Kalan kredi ayın kalan günlerine bölünür; günlük pay dolunca o gün istek gitmez. Ücretli plana geçiş yoktur. Bu kota yüzünden yabancı oranlar sürekli izlenip iddaa okuması onlara bağlanamaz: yalnız NBA'nin saatlik takibi ayda yaklaşık 2.160 kredi ister.
 - Anahtar `bet-anahtarlar.php` dosyasında durur, kaynağa `x-api-key` başlığıyla gider.
 - Maçlar iki takımın adı ve saati birlikte tutarsa eşleşir; eşleşmeyenler Veri Kaynakları'ndaki işlem mesajında yazar.
 - Eski oranlar silinmez. Maç başladıktan sonra oran kaydedilmez.

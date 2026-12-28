@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** iddaa bülteni: okuma, Türkçe adla eşleştirme, günde bir istek ve değer listesi. Boş test veritabanı ister; veriler uydurmadır. */
+/** iddaa bülteni: okuma, Türkçe adla eşleştirme, okuma saatleri ve değer listesi. Boş test veritabanı ister; veriler uydurmadır. */
 require __DIR__ . '/ortak.php';
 
 use App\Basketball\NbaGame;
@@ -74,29 +74,59 @@ $fake = new class () extends Downloader {
 $fake->answers = [IddaaBulletin::COMPETITIONS => $competitions, IddaaBulletin::EVENTS['football'] => $football, IddaaBulletin::EVENTS['basketball'] => $nba];
 
 // Zamanlama: maçlar taşınarak herhangi bir saatte denenebilir
-$nine = (new DateTimeImmutable('today 09:00', new DateTimeZone('Europe/Istanbul')))->getTimestamp();
-$db->run('UPDATE matches SET kickoff_at = ?', [$at($nine + 6 * 3600)]);
+$first = (new DateTimeImmutable('today 12:20', new DateTimeZone('Europe/Istanbul')))->getTimestamp();
+$db->run('UPDATE matches SET kickoff_at = ?', [$at($first + 20 * 3600)]);
 $records = static fn (): array => array_column($db->rows('SELECT * FROM data_files'), null, 'file_key');
 $due = static fn (int $now): bool => IddaaBulletin::due($db, $records(), $now) !== [];
-check($due($nine - 60) && $due($nine + 60), 'ilk okuma saat beklemez');
+check($due($first - 60) && $due($first + 60), 'ilk okuma saat beklemez');
 $save = static fn (string $column, int $time) => $db->run("REPLACE INTO data_files (file_key, data_source_id, $column) SELECT ?, id, ? FROM data_sources WHERE code = 'iddaa'", [IddaaBulletin::KEY, $at($time)]);
-$save('imported_at', $nine - 8 * 3600);
-check(!$due($nine - 60) && $due($nine + 60), 'sonraki okuma 09.00 beklenir');
-$save('imported_at', $nine + 60);
-check(!$due($nine + 14 * 3600) , 'aynı gün ikinci okuma yok');
-$save('imported_at', $nine - 86400);
-check($due($nine + 60), 'ertesi gün yeniden okunur');
-$save('failed_at', $nine);
-check(!$due($nine + 2 * 3600) && $due($nine + 4 * 3600), 'hatadan sonra üç saat beklenir');
-$db->run("INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, error_code, requested_at) SELECT id, 'x', REPEAT('0', 64), 403, 'HTTP_403', ? FROM data_sources WHERE code = 'iddaa'", [$at($nine)]);
-check(!$due($nine + 4 * 3600), 'reddedilince gün boyu sorulmaz');
+$save('imported_at', $first - 13 * 3600);
+check(!$due($first - 60) && $due($first), 'gece okunduysa sonraki okuma 12.20 beklenir');
+$reads = [];
+for ($t = $first - 60; $t < $first + 19 * 3600; $t += 60) {
+    if ($due($t)) {
+        $reads[] = (new DateTimeImmutable("@$t"))->setTimezone(new DateTimeZone('Europe/Istanbul'))->format('H:i');
+        $save('imported_at', $t);
+    }
+}
+check($reads === IddaaBulletin::TIMES, 'her saatte bir kez okunur, gece okunmaz: ' . implode(' ', $reads));
+check(IddaaBulletin::timesText() === '12.20, 15.20, 16.50, 18.20, 21.21 ve 22.22', 'saatlerin yazısı');
+// Gece 02.00, 02.30 ve 05.00 maçları: her birinden yarım saat önce. 22.40 maçına 22.22 okuması yeter.
+$games = array_map(intval(...), array_column($db->rows('SELECT id FROM matches ORDER BY id'), 'id'));
+$basket = (int) $db->value("SELECT m.id FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id WHERE l.code = 'NBA'");
+$rest = array_values(array_diff($games, [$basket]));
+check(count($rest) === 3, 'üç futbol maçı');
+$night = static fn (string $time): int => (new DateTimeImmutable('today', new DateTimeZone('Europe/Istanbul')))->modify('+1 day ' . $time)->getTimestamp();
+$move = static fn (int $match, int $time) => $db->run('UPDATE matches SET kickoff_at = ? WHERE id = ?', [$at($time), $match]);
+$move($rest[0], $night('22:40') - 86400);
+$move($rest[1], $night('02:00'));
+$move($rest[2], $night('02:30'));
+$move($basket, $night('05:00'));
+$late = $night('22:22') - 86400;
+$save('imported_at', $late);
+$reads = [];
+for ($t = $late; $t < $night('12:00'); $t += 60) {
+    $file = IddaaBulletin::due($db, $records(), $t);
+    if ($file !== []) {
+        $reads[(new DateTimeImmutable("@$t"))->setTimezone(new DateTimeZone('Europe/Istanbul'))->format('H:i')] = count($file[IddaaBulletin::KEY]['leagues']);
+        $save('imported_at', $t);
+    }
+}
+check(array_keys($reads) === ['01:30', '02:00', '04:30'] && $reads['04:30'] === 1, 'maçtan yarım saat önce okunur: ' . json_encode($reads));
+$db->run('UPDATE matches SET kickoff_at = ?', [$at($first + 20 * 3600)]);
+$save('imported_at', $first - 86400);
+check($due($first + 60), 'ertesi gün yeniden okunur');
+$save('failed_at', $first);
+check(!$due($first + 1800) && $due($first + 2 * 3600), 'hatadan sonra bir saat beklenir');
+$db->run("INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, error_code, requested_at) SELECT id, 'x', REPEAT('0', 64), 403, 'HTTP_403', ? FROM data_sources WHERE code = 'iddaa'", [$at($first)]);
+check(!$due($first + 4 * 3600), 'reddedilince gün boyu sorulmaz');
 $db->run('DELETE FROM api_request_logs');
 $db->run('DELETE FROM data_files');
 $db->run("UPDATE data_sources SET is_active = 0 WHERE code = 'iddaa'");
-check(!$due($nine + 60), 'kapatılabilir');
+check(!$due($first + 60), 'kapatılabilir');
 $db->run("UPDATE data_sources SET is_active = 1 WHERE code = 'iddaa'");
-$db->run('UPDATE matches SET kickoff_at = ?', [$at($nine + 40 * 3600)]);
-check(!$due($nine + 60), 'yakında maç yoksa istek yok');
+$db->run('UPDATE matches SET kickoff_at = ?', [$at($first + 25 * 3600)]);
+check(!$due($first + 60), 'yakında maç yoksa istek yok');
 $db->run('UPDATE matches SET kickoff_at = ?', [$at($soon)]);
 
 // Tam okuma
