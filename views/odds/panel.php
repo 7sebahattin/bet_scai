@@ -9,14 +9,14 @@ $percent = static fn (?float $p): string => $p === null ? '-' : '%' . number($p 
 $signed = static fn (?float $v): string => $v === null ? '-' : ($v >= 0 ? '+%' : '-%') . number(abs($v) * 100, 1);
 $tone = static fn (?float $v): string => $v === null ? '' : ($v > 0 ? 'gain' : 'loss');
 $input = static fn (string $name, string $label): string => '<div><label for="' . $name . '">' . e($label) . '</label><input class="form-control" id="' . $name . '" name="' . $name . '" inputmode="decimal" autocomplete="off"></div>';
-$sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması (kıyas için)', 'pinnacle' => 'Pinnacle, yabancı site (kıyas için)'];
+$sources = ['iddaa' => "iddaa oranı", 'AVG' => 'Yabancı sitelerin ortalaması (kıyas için)', 'pinnacle' => 'Pinnacle, yabancı site (kıyas için)', 'tempobet' => 'Tempobet, yabancı site (kıyas için)'];
 $playable = Decision::groups($odds, 'iddaa');
 ?>
 <section class="panel mb-4" id="oranlar">
     <h2><?= icon('bahisler', 44) ?>Bütün oranlar</h2>
     <?php if ($odds === []): ?><p class="muted"><?= $open ? 'Bu maçın iddaa oranı henüz yok. Maça 24 saatten az kala, bültendeyse kendiliğinden eklenir.' : 'Bu maç için maç öncesi oran kaydedilmemiş.' ?></p>
     <?php else: ?>
-    <?php if ($open && !array_any($odds, static fn (array $g): bool => $g['code'] === 'iddaa')): ?><div class="alert alert-warning"><strong>Bu maçın iddaa oranı henüz yok.</strong> Aşağıdaki yabancı oranlar yalnızca kıyas içindir. iddaa oranı, maç bültene girince 09.00'dan sonraki günlük okumada eklenir.</div><?php endif; ?>
+    <?php if ($open && !array_any($odds, static fn (array $g): bool => $g['code'] === 'iddaa')): ?><div class="alert alert-warning"><strong>Bu maçın iddaa oranı henüz yok.</strong> Aşağıdaki yabancı oranlar yalnızca kıyas içindir. iddaa oranı, maça 24 saatten az kala, bültendeyse kendiliğinden eklenir.</div><?php endif; ?>
     <?php foreach ($titles as $code => $title): $groups = array_filter($odds, static fn (array $g): bool => $g['market'] === $code); if ($groups === []) { continue; } ?>
     <h3><?= $title ?></h3>
     <div class="table-responsive"><table class="table value-table">

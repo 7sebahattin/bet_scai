@@ -120,6 +120,26 @@ final class SyncService
         return $this->db->rows('SELECT message, failed_at FROM data_files WHERE failed_at > ? ORDER BY failed_at DESC LIMIT 20', [gmdate('Y-m-d H:i:s', time() - 2 * 86400)]);
     }
 
+    /** Kullanıcının verdiği sayfayı bir kez ister. Yönlendirme izlenmez; site reddettiyse 24 saat yeniden istenmez. */
+    public function page(string $code, string $url): string
+    {
+        if (strlen($url) > 255 || preg_match('~^https://([a-z0-9-]+(?:\.[a-z0-9-]+)+)/[A-Za-z0-9_./-]*$~D', $url, $m) !== 1) {
+            throw new DownloadError('Adresi https:// ile başlayacak biçimde, sayfanın kendisinden kopyalayın.', 'ADRES', 0);
+        }
+        $ips = gethostbynamel($m[1]) ?: throw new DownloadError('Sunucu bu adresi bulamadı.', 'ADRES', 0);
+        foreach ($ips as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                throw new DownloadError('Bu adres kullanılamaz.', 'ADRES', 0);
+            }
+        }
+        $source = (int) $this->db->value('SELECT id FROM data_sources WHERE code = ?', [$code]);
+        if ((int) $this->db->value('SELECT COUNT(*) FROM api_request_logs WHERE data_source_id = ? AND http_status IN (401, 403, 429) AND requested_at > ?', [$source, gmdate('Y-m-d H:i:s', time() - 86400)]) > 0) {
+            throw new DownloadError('Site son 24 saat içinde isteği reddetti, bu yüzden yeniden sorulmuyor.', 'BEKLE', 0);
+        }
+        $this->db->run('UPDATE data_sources SET base_url = ? WHERE id = ?', [$url, $source]);
+        return $this->download($source, $code, $url, (string) parse_url($url, PHP_URL_PATH));
+    }
+
     /** Anahtarı tek istekle dener. @return string|null Kabul edilmediyse nedeni */
     public function checkKey(string $code, #[\SensitiveParameter] string $key): ?string
     {

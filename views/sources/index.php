@@ -50,7 +50,21 @@ use App\Odds\IddaaBulletin;
 <section class="panel mb-4">
     <h2><?= icon('bahisler', 44) ?>iddaa oranları</h2>
     <p>iddaa.com bülteni her gün <?= IddaaBulletin::timesText() ?> saatlerinde, ayrıca maçlara <?= IddaaBulletin::BEFORE_MINUTES ?> dakika kala okunur. Önümüzdeki 24 saatte maç yoksa hiç istek gitmez. Anahtar gerekmez. Standart oranlar kaydedilir; iddaa.com üyelerine verilen Kral Oran biraz daha yüksektir.</p>
-    <p class="muted mb-0"><?php if (($iddaa['imported_at'] ?? null) === null): ?>Henüz oran alınmadı. İlk okuma, liglerimizde 36 saat içinde maç varsa sıradaki güncellemede yapılır.<?php else: ?>Son okuma <?= e(local_time($iddaa['imported_at'])) ?>. <?= e((string) $iddaa['message']) ?><?php endif; ?></p>
+    <p class="muted mb-0"><?php if (($iddaa['imported_at'] ?? null) === null): ?>Henüz oran alınmadı. İlk okuma, liglerimizde 24 saat içinde maç varsa sıradaki güncellemede yapılır.<?php else: ?>Son okuma <?= e(local_time($iddaa['imported_at'])) ?>. <?= e((string) $iddaa['message']) ?><?php endif; ?></p>
+</section>
+<section class="panel mb-4" id="tempobet">
+    <h2><?= icon('bahisler', 44) ?>Tempobet oranları (kıyas için)</h2>
+    <p>Futbol liginin sayfasını adresinden okutabilir ya da yapıştırabilirsiniz. Oranlar maç sayfasında karşılaştırma olarak görünür, bahis kararını ve sanal kasaları etkilemez.<?= $lastPaste === null ? '' : ' Son kayıt ' . e(local_time($lastPaste)) . '.' ?></p>
+    <form method="post" action="/veri-kaynaklari" class="mb-3"><?= csrf_field() ?><input type="hidden" name="islem" value="adres">
+        <label for="adres">Lig sayfasının adresi</label><input class="form-control mb-3" type="url" id="adres" name="adres" value="<?= e($tempobetUrl) ?>" maxlength="255" autocomplete="off" required>
+        <button class="btn btn-main">Adresten oku</button></form>
+    <p class="muted">Her basışta tek istek gider. Site reddederse 24 saat yeniden sorulmaz, başka adres aranmaz.</p>
+    <details><summary>Adresten okunamıyorsa yapıştır</summary>
+    <ol><li>Bilgisayarda, siteye giriş yapmadan futbol liginin sayfasını açın.</li><li>Ctrl+U ile sayfanın kaynağını açın, Ctrl+A ile tamamını seçip Ctrl+C ile kopyalayın.</li><li>Aşağıdaki kutuya yapıştırıp kaydedin. Her lig için tekrarlayın.</li></ol>
+    <form method="post" action="/veri-kaynaklari"><?= csrf_field() ?><input type="hidden" name="islem" value="yapistir">
+        <label for="sayfa">Sayfanın kaynağı</label><textarea class="form-control mb-3" id="sayfa" name="sayfa" rows="5" spellcheck="false" autocomplete="off" required></textarea>
+        <button class="btn btn-main">Oranları kaydet</button></form>
+    <p class="muted small mt-2 mb-0">Premier Lig, La Liga, Bundesliga, Serie A ve Ligue 1 için yalnızca maç sonucu (1, X, 2) okunur. Yapıştırdığınız sayfa saklanmaz.</p></details>
 </section>
 <?php if ($failures !== []): ?>
 <section class="panel mb-4">

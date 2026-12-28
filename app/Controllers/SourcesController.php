@@ -11,10 +11,14 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
 use App\Football\DataFiles;
+use App\Football\DownloadError;
+use App\Football\FormatError;
 use App\Football\SyncService;
 use App\Football\TeamDirectory;
 use App\Odds\IddaaBulletin;
 use App\Odds\OddsFiles;
+use App\Odds\OddsImporter;
+use App\Odds\TempobetReader;
 use App\Security\Session;
 use App\Services\Automation;
 use App\Services\BasketballService;
@@ -43,9 +47,30 @@ final class SourcesController
                 }
                 Session::flash('Anahtar çalışıyor ve kaydedildi. ' . ($source === NbaFiles::SOURCE ? 'NBA maçları' : 'Oranlar') . ' kendiliğinden inecek.');
                 return Response::redirect('/veri-kaynaklari');
+            case 'yapistir':
+            case 'adres':
+                try {
+                    $message = $this->savePage($request->input('islem') === 'adres'
+                        ? (new SyncService(App::db()))->page(TempobetReader::code(), trim($request->input('adres')))
+                        : $request->input('sayfa'));
+                } catch (DownloadError | FormatError $e) {
+                    return $this->page('Tempobet: ' . $e->getMessage() . ($e instanceof DownloadError ? ' Sayfayı yapıştırarak da ekleyebilirsiniz.' : ''));
+                }
+                Session::flash($message);
+                return Response::redirect('/veri-kaynaklari#tempobet');
             default:
                 throw new HttpException(400, 'Geçersiz istek.');
         }
+    }
+
+    /** Sayfanın kendisi saklanmaz, yalnızca oranları kaydedilir. */
+    private function savePage(string $content): string
+    {
+        $parts = [];
+        foreach (TempobetReader::events($content, time()) as $league => $events) {
+            $parts[] = (new OddsImporter(App::db()))->import($events, $league, TempobetReader::code());
+        }
+        return 'Tempobet: ' . implode(' ', $parts);
     }
 
     private function linkTeam(Request $request): ?string
@@ -105,6 +130,8 @@ final class SourcesController
             'hasOddsKey' => ApiKeys::get(OddsFiles::SOURCE) !== null, 'credits' => OddsFiles::remaining($db),
             'lastOdds' => $db->value("SELECT MAX(o.captured_at) FROM odds_snapshots o JOIN data_sources d ON d.id = o.data_source_id WHERE d.code = 'odds_api'") ?: null,
             'iddaa' => $db->row("SELECT imported_at, message FROM data_files WHERE file_key = ?", [IddaaBulletin::KEY]) ?: null,
+            'tempobetUrl' => (string) $db->value("SELECT base_url FROM data_sources WHERE code = 'tempobet'"),
+            'lastPaste' => $db->value("SELECT MAX(o.captured_at) FROM odds_snapshots o JOIN data_sources d ON d.id = o.data_source_id WHERE d.code = 'tempobet'") ?: null,
             'lastRun' => Automation::lastRun($db),
             'command' => Automation::command(),
             'lastUpdate' => $db->value('SELECT MAX(imported_at) FROM data_files'),

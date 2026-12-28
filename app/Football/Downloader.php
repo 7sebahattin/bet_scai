@@ -64,6 +64,10 @@ class Downloader
         if ($status !== 200) {
             throw new DownloadError("Kaynak isteği kabul etmedi (HTTP $status).", 'HTTP_' . $status, $status);
         }
+        // Robot koruması, sayfa yerine kısa bir doğrulama sayfası gösterir. Aşılmaz, ret sayılır.
+        if (strlen($body) < 10_000 && str_contains($body, '_Incapsula_Resource')) {
+            throw new DownloadError('Site, robot koruması gösterdi; sayfa okunamadı.', 'ROBOT', 403);
+        }
         return $body;
     }
 }

@@ -9,6 +9,7 @@ use App\Basketball\NbaImporter;
 use App\Core\ApiKeys;
 use App\Core\Migrator;
 use App\Football\DataFiles;
+use App\Football\DownloadError;
 use App\Football\Downloader;
 use App\Football\FormatError;
 use App\Football\MatchData;
@@ -16,6 +17,9 @@ use App\Football\MatchImporter;
 use App\Football\SyncService;
 use App\Odds\OddsBook;
 use App\Odds\OddsFiles;
+use App\Odds\Decision;
+use App\Odds\OddsImporter;
+use App\Odds\TempobetReader;
 use App\Odds\OddsReader;
 use App\Odds\Value;
 use App\Services\BetService;
@@ -71,6 +75,47 @@ $pair = static fn (int $round, string $h, string $a, int $time, ?int $hs = null,
 (new NbaImporter($db))->import([new NbaGame(1, gmdate('Y-m-d', $soon), $at($soon), ['id' => 13, 'name' => 'LA Clippers', 'conference' => 'West'], ['id' => 23, 'name' => 'Philadelphia 76ers', 'conference' => 'East'], 'scheduled', false, null, null, null, null)], $season);
 $football_match = (int) $db->value("SELECT m.id FROM matches m JOIN teams t ON t.id = m.home_team_id WHERE t.name = 'Brighton'");
 $nba_match = (int) $db->value("SELECT m.id FROM matches m JOIN teams t ON t.id = m.home_team_id WHERE t.name = 'LA Clippers'");
+
+// Tempobet: yapıştırılan sayfa (yapısı gerçek, veriler uydurma)
+$months = [1 => 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+$page = static function (int $now, array $games, array $change = []) use ($months): string {
+    $days = [];
+    foreach ($games as [$name, $start, $home, $draw, $away]) {
+        $local = $start + 3 * 3600;
+        $days['Salı ' . gmdate('d', $local) . ' ' . $months[(int) gmdate('n', $local)]]['e' . count($days, COUNT_RECURSIVE)] = ['n' => $name, 't' => gmdate('H:i', $local), 'l' => 1, 'o' => ['1' => ['i' => 1, 'v' => $home], 'X' => ['i' => 2, 'v' => $draw], '2' => ['i' => 3, 'v' => $away]]];
+    }
+    $data = $change + ['tbt' => ['h' => '<a href="/x">}{ \\" </a>'], 'sport_id' => 1, 'markets' => ['m5' => ['n' => 'Maç Sonucu', 'leagues' => ['l303' => ['mn' => 'İngiltere', 'ln' => 'Premier Lig', 'e' => $days], 'l9' => ['mn' => 'Portekiz', 'ln' => 'Liga', 'e' => $days]]]], 't' => gmdate('H:i', $now + 3 * 3600) . ' (GMT+3)'];
+    return "<html><script>\$(function() {\n var d = " . json_encode($data) . ";\n if (d.x) { init(d); } });</script></html>";
+};
+$minute = intdiv($soon, 60) * 60;
+$games = [['Brighton - Tottenham', $minute, 2.1, 3.5, 3.6], ['Leeds - Everton', $minute, 2, 1, 3.6], ['Leeds - Bilinmeyen', $minute, 2, 3.5, 3.6]];
+$read = TempobetReader::events($page(time(), $games), time());
+check(array_keys($read) === ['E0'] && count($read['E0']) === 3 && $read['E0'][0]['start'] === $minute && $read['E0'][0]['quotes'][0]['odds'] === ['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.6] && $read['E0'][1]['quotes'] === [], 'Tempobet: saat, oran ve kapalı market');
+$eve = gmmktime(20, 0, 0, 12, 31, 2026);
+check(TempobetReader::events($page($eve, [['A - B', $eve + 2 * 86400, 2.1, 3.5, 3.6]]), $eve)['E0'][0]['start'] === $eve + 2 * 86400, 'Tempobet: yılbaşından sonraki maç yeni yıldadır');
+foreach (['yazı' => '<p>Hull - Leeds 4.35</p>', 'yarım' => substr($page(time(), $games), 0, 400), 'eski' => $page(time() - 2 * 3600, $games), 'başka spor' => $page(time(), $games, ['sport_id' => 7]), 'Hong Kong oranı' => $page(time(), [['A - B', $minute, 1.1, 2.5, 2.6]]), 'boş' => $page(time(), [])] as $name => $bad) {
+    check(rejects(static fn () => TempobetReader::events($bad, time())), "Tempobet reddeder: $name");
+}
+$message = (new OddsImporter($db))->import($read['E0'], 'E0', TempobetReader::code());
+$groups = (new OddsBook($db))->read([$football_match => null])[$football_match];
+check(str_starts_with($message, '1 maçın') && str_contains($message, 'Leeds - Bilinmeyen') && array_column($groups, 'code') === ['tempobet'], 'Tempobet oranı doğru maça yazılır: ' . $message);
+check(Decision::groups($groups, 'iddaa') === [] && Decision::groups($groups, 'piyasa') === [] && (new OddsBook($db))->closing([$football_match]) === [], 'Tempobet oranı karara karışmaz');
+$db->run('DELETE FROM odds_snapshots');
+$site = new class () extends Downloader {
+    public int $calls = 0;
+
+    public function get(string $url, array $headers = []): string
+    {
+        $this->calls++;
+        throw new DownloadError('Ret', 'ROBOT', 403);
+    }
+};
+$sync = new SyncService($db, $site, 0);
+// Sayısal genel adres, testin ad sunucusuna bağlı kalmaması içindir.
+check(rejects(static fn () => $sync->page('tempobet', 'https://10.0.0.1/a')) && $site->calls === 0, 'iç adrese istek gitmez');
+check(rejects(static fn () => $sync->page('tempobet', 'https://93.184.216.34/lig.html')) && rejects(static fn () => $sync->page('tempobet', 'https://93.184.216.34/lig.html')) && $site->calls === 1, 'ret sonrası yeniden istenmez');
+$db->run('DELETE FROM api_request_logs');
+$db->run('DELETE FROM api_usage_daily');
 $fake = new class () extends Downloader {
     /** @var list<array{string, list<string>}> */
     public array $calls = [];

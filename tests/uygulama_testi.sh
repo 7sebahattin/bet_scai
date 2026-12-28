@@ -109,6 +109,8 @@ for y in '/performans?spor=basketbol&donem=30' '/performans?donem=bozuk' '/model
 php "$g/bet_app/app/otomatik.php" | grep 'güncellemesi bekliyor' >/dev/null && hata 'zamanlayıcı göç bekliyor sandı'
 istek "$a/veri-kaynaklari" | grep 'Zamanlayıcı en son' >/dev/null || hata 'zamanlayıcı kaydı görünmüyor'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/otomatik)" 419 'jetonsuz otomatik istek reddedilir'
+for x in http://example.com/a https://127.0.0.1/a https://localhost/a 'https://a@example.com/'; do bekle "$(gonder /veri-kaynaklari islem=adres "adres=$x")" 422 "uygunsuz adres reddedilir: $x"; done
+bekle "$(gonder /veri-kaynaklari islem=yapistir sayfa=deneme)" 422 'oran verisi olmayan sayfa reddedilir'
 bekle "$(gonder /veri-kaynaklari islem=baska)" 400 'bilinmeyen işlem'
 bekle "$(yon /kurulum)" "$a/" 'kurulum kilitlenir'
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' -d x=1 $a/cikis)" 419 'CSRF jetonsuz istek reddedilir'

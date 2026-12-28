@@ -13,6 +13,8 @@
   - Kapatmak için: `UPDATE data_sources SET is_active = 0 WHERE code = 'iddaa'`.
 - **The Odds API** (isteğe bağlı, ücretsiz plan ayda 500 kredi): Pinnacle ve piyasa ortalaması saklanır, tek tek şirketler saklanmaz. Borsalar ve en az üç şirketin vermediği çizgiler ortalamaya girmez.
 - Maçına 24 saatten az kalan lig sorulur, 8 saatte bir yenilenir. Futbol 2, NBA 3 kredi harcar. Kalan kredi ayın kalan günlerine bölünür; günlük pay dolunca o gün istek gitmez. Ücretli plana geçiş yoktur. Bu kota yüzünden yabancı oranlar sürekli izlenip iddaa okuması onlara bağlanamaz: yalnız NBA'nin saatlik takibi ayda yaklaşık 2.160 kredi ister.
+- **Tempobet** (`app/Odds/TempobetReader.php`, göç 017): Veri Kaynakları ekranında kullanıcının adresini verdiği ya da yapıştırdığı lig sayfasından. Kendiliğinden okunmaz. Adres `data_sources.base_url` alanındadır; her basış tek istektir, ret ya da robot koruması görülürse 24 saat durulur, başka adres aranmaz. Genel Kurallar'ın Türkçe metninde (28.12.2026) otomatik okumayı yasaklayan madde yoktu; site Türkçe metin yerine İngilizcesini geçerli sayar, o okunmadı. Futbol, yalnızca maç sonucu. Oran kıyas içindir; `Decision` kullanmaz. Bir saatten eski sayfa ve ondalık olmayan oran reddedilir.
+  - Yeni bir kaynak `OddsProvider` arayüzüne uyan bir okuyucu, bir göç ve ekranda bir işlemle eklenir.
 - Anahtar `bet-anahtarlar.php` dosyasında durur, kaynağa `x-api-key` başlığıyla gider.
 - Maçlar iki takımın adı ve saati birlikte tutarsa eşleşir; eşleşmeyenler Veri Kaynakları'ndaki işlem mesajında yazar.
 - Eski oranlar silinmez. Maç başladıktan sonra oran kaydedilmez.
