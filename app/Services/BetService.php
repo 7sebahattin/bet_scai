@@ -102,14 +102,14 @@ final class BetService
     public static function selections(array $match): array
     {
         return $match['sport'] === 'football'
-            ? ['1X2:HOME' => 'MS 1', '1X2:DRAW' => 'MS X', '1X2:AWAY' => 'MS 2', 'TOTAL:OVER' => 'Üst (çizgiyi yazın)', 'TOTAL:UNDER' => 'Alt (çizgiyi yazın)']
+            ? ['1X2:HOME' => 'MS 1', '1X2:DRAW' => 'MS X', '1X2:AWAY' => 'MS 2', 'TOTAL:OVER' => 'Üst (çizgiyi yazın)', 'TOTAL:UNDER' => 'Alt (çizgiyi yazın)', 'BTTS:YES' => 'KG Var', 'BTTS:NO' => 'KG Yok']
             : ['HANDICAP:HOME' => $match['home'] . ' (kazanır: çizgi 0)', 'HANDICAP:AWAY' => $match['away'] . ' (kazanır: çizgi 0)', 'TOTAL:OVER' => 'Üst (çizgiyi yazın)', 'TOTAL:UNDER' => 'Alt (çizgiyi yazın)'];
     }
 
     /** Çizgi seçeneğe uygun mu? Maç sonucunda çizgi yoktur. */
     public static function line(string $code, string $sport, ?float $line): ?float
     {
-        if (str_starts_with($code, '1X2')) {
+        if (str_starts_with($code, '1X2') || str_starts_with($code, 'BTTS')) {
             return 0.0;
         }
         $valid = $line !== null && floor($line * 2) === $line * 2 && match (true) {

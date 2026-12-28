@@ -6,12 +6,13 @@ namespace App\Odds;
 use App\Football\FormatError;
 
 /**
- * The Odds API yanıtından her maç için iki oran takımı çıkarır: Pinnacle ve piyasa ortalaması.
- * Tek tek şirketler saklanmaz; bu oranlar karşılaştırma içindir. Borsaların oranı komisyonsuz olduğu için alınmaz.
+ * The Odds API yanıtından her maç için üç oran takımı çıkarır: Pinnacle, 1xBet ve piyasa ortalaması.
+ * Öteki şirketler tek tek saklanmaz; bu oranlar karşılaştırma içindir. Borsaların oranı komisyonsuz olduğu için alınmaz.
  */
 final class OddsReader
 {
     private const EXCHANGES = ['betfair_ex_eu', 'betfair_ex_uk', 'betfair_ex_au', 'matchbook', 'smarkets'];
+    private const KEPT = ['pinnacle', 'onexbet'];
     private const MIN_BOOKMAKERS = 3;
     private const FOOTBALL_LINE = 2.5;
 
@@ -39,8 +40,10 @@ final class OddsReader
             }
             $quotes = [];
             foreach ($all as $offers) {
-                if (isset($offers['pinnacle'])) {
-                    $quotes[] = ['bookmaker' => 'pinnacle'] + $offers['pinnacle'];
+                foreach (self::KEPT as $code) {
+                    if (isset($offers[$code])) {
+                        $quotes[] = ['bookmaker' => $code] + $offers[$code];
+                    }
                 }
                 $average = self::average($offers);
                 if ($average !== null) {

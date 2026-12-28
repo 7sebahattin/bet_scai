@@ -40,7 +40,8 @@ check($codes === [45 => 'D1', 777 => 'E0', 138 => 'NBA'], 'ligler numaradan ya d
 $events = IddaaBulletin::events($football, $codes, true);
 check(array_keys($events) === ['D1', 'E0'] && $events['D1'][0]['quotes'] === [
     ['bookmaker' => 'iddaa', 'market' => 'TOTAL', 'line' => 2.5, 'odds' => ['UNDER' => 2.2, 'OVER' => 1.35]],
-    ['bookmaker' => 'iddaa', 'market' => '1X2', 'line' => 0.0, 'odds' => ['HOME' => 1.2, 'DRAW' => 4.5, 'AWAY' => 7.0]]], 'standart oran, yalnızca maç sonucu ve 2,5 çizgisi');
+    ['bookmaker' => 'iddaa', 'market' => '1X2', 'line' => 0.0, 'odds' => ['HOME' => 1.2, 'DRAW' => 4.5, 'AWAY' => 7.0]],
+    ['bookmaker' => 'iddaa', 'market' => 'BTTS', 'line' => 0.0, 'odds' => ['YES' => 1.5, 'NO' => 1.9]]], 'standart oran: maç sonucu, 2,5 çizgisi ve karşılıklı gol');
 check($events['D1'][1]['quotes'] === [], '1.00 oran ve kapalı oyun alınmaz');
 check(array_map(static fn (array $q): array => [$q['market'], $q['line']], IddaaBulletin::events($nba, $codes, false)['NBA'][0]['quotes']) === [['HANDICAP', 0.0], ['HANDICAP', -3.5], ['TOTAL', 222.5]], 'NBA kazanan, handikap ve toplam');
 foreach (['<html>', '{"isSuccess":false,"data":[]}', '{"isSuccess":true,"data":{"events":[{"x":1}]}}', '{"isSuccess":true,"data":{}}'] as $bad) {
@@ -137,7 +138,7 @@ $file = ['source' => 'iddaa', 'leagues' => ['E0', 'D1', 'NBA'], 'title' => 'idda
 check($ok && count($fake->calls) === 3 && (int) $db->value('SELECT COUNT(*) FROM api_request_logs') === 3, 'üç istek');
 $id = static fn (string $home): int => (int) $db->value('SELECT m.id FROM matches m JOIN teams t ON t.id = m.home_team_id WHERE t.name LIKE ?', ["%$home%"]);
 $count = static fn (string $home): int => (int) $db->value("SELECT COUNT(*) FROM odds_snapshots o JOIN bookmakers b ON b.id = o.bookmaker_id WHERE b.code = 'iddaa' AND o.match_id = ?", [$id($home)]);
-check($count('Bayern') === 5 && $count('Arsenal') === 3 && $count('Lakers') === 6, 'oranlar doğru maçlara yazılır: ' . $message);
+check($count('Bayern') === 7 && $count('Arsenal') === 3 && $count('Lakers') === 6, 'oranlar doğru maçlara yazılır: ' . $message);
 check($count('Dortmund') === 0 && str_contains($message, 'Eşleşmeyen: Dortmund (K) - Başka'), 'saati uymayan benzer ad eşleşmez');
 check(!str_contains($message, 'bulunamayan'), 'bütün ligler bültende');
 

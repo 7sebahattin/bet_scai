@@ -12,7 +12,7 @@ use App\Services\PredictionService;
 final class OddsBook
 {
     /** Market => seçenekler */
-    public const MARKETS = ['1X2' => ['HOME', 'DRAW', 'AWAY'], 'TOTAL' => ['OVER', 'UNDER'], 'HANDICAP' => ['HOME', 'AWAY']];
+    public const MARKETS = ['1X2' => ['HOME', 'DRAW', 'AWAY'], 'TOTAL' => ['OVER', 'UNDER'], 'BTTS' => ['YES', 'NO'], 'HANDICAP' => ['HOME', 'AWAY']];
     /** Piyasa olasılığının alındığı şirketler, öncelik sırasıyla */
     private const REFERENCES = ['pinnacle', 'AVG'];
 
@@ -101,7 +101,8 @@ final class OddsBook
             return null;
         }
         if (isset($prediction['p_home'])) {
-            return $market === '1X2' || ($market === 'TOTAL' && $line === 2.5) ? ['win' => (float) $prediction['p_' . strtolower($side)], 'push' => 0.0] : null;
+            // KG, göç 018'den önceki tahminlerde yoktur.
+            return in_array($market, ['1X2', 'BTTS'], true) || ($market === 'TOTAL' && $line === 2.5) ? (($prediction['p_' . strtolower($side)] ?? null) === null ? null : ['win' => (float) $prediction['p_' . strtolower($side)], 'push' => 0.0]) : null;
         }
         $f = $prediction['features'];
         $p = $market === 'TOTAL' ? NbaModel::total($f['total'], $f['sd_total'], $line) : NbaModel::handicap($f['margin'], $f['sd_margin'], $side === 'AWAY' ? 0 - $line : $line);
@@ -115,6 +116,7 @@ final class OddsBook
         return match ($market) {
             '1X2' => ['HOME' => 'MS 1', 'DRAW' => 'MS X', 'AWAY' => 'MS 2'][$side],
             'TOTAL' => $plain . ($side === 'OVER' ? ' Üst' : ' Alt'),
+            'BTTS' => $side === 'YES' ? 'KG Var' : 'KG Yok',
             'HANDICAP' => ($side === 'HOME' ? $home : $away) . ($line === 0.0 ? ' kazanır' : ($line > 0 ? ' +' : ' -') . $plain),
         };
     }
@@ -156,7 +158,7 @@ final class OddsBook
         if ($prediction === null || $match['status'] !== 'scheduled' || ($match['kickoff_at'] !== null && $match['kickoff_at'] <= utc_now())) {
             return;
         }
-        $groups = array_filter($this->read([$matchId => $prediction])[$matchId] ?? [], static fn (array $g): bool => $g['is_manual'] || $g['code'] === IddaaBulletin::SOURCE);
+        $groups = array_filter($this->read([$matchId => $prediction])[$matchId] ?? [], static fn (array $g): bool => !in_array($g['market'], Decision::WATCHED, true) && ($g['is_manual'] || $g['code'] === IddaaBulletin::SOURCE));
         usort($groups, static fn (array $a, array $b): int => $b['is_manual'] <=> $a['is_manual'] ?: strcmp($b['captured_at'], $a['captured_at']));
         $session = $this->db->value('SELECT MAX(analysis_session_id) FROM predictions WHERE match_id = ?', [$matchId]);
         foreach ($groups as $group) {

@@ -170,7 +170,7 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .sync-note{margin:0;font-size:.88rem;color:var(--muted);overflow-wrap:anywhere}
 .copy{display:flex;gap:.75rem}.copy .btn{flex:none}.copy input{font-size:.92rem}
 .options.two dt{overflow-wrap:anywhere}
-@media(max-width:700px){.options.two{grid-auto-flow:row;grid-template-columns:1fr 1fr}.copy{flex-wrap:wrap}.copy .btn{width:100%}}
+@media(max-width:700px){.options:not(.two):has(div:nth-child(6)){grid-auto-flow:row;grid-template-columns:repeat(12,1fr)}.options:has(div:nth-child(6)) div{grid-column:span 3}.options:has(div:nth-child(6)) div:nth-child(-n+3){grid-column:span 4}.options.two{grid-auto-flow:row;grid-template-columns:1fr 1fr}.copy{flex-wrap:wrap}.copy .btn{width:100%}}
 /* Oranlar, bahisler, kasa */
 .panel.narrow{max-width:720px}
 .odds-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.9rem 1rem;align-items:end}

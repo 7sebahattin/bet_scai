@@ -164,7 +164,7 @@ $import([new MatchData(2, $names[5], $names[0], substr($soon, 0, 10), $soon, tru
 $db->run("UPDATE matches SET status = 'scheduled', home_score_regular = NULL, away_score_regular = NULL WHERE kickoff_at > ? AND home_team_id IN (SELECT id FROM teams WHERE name = ?)", [utc_now(), $names[10]]);
 Automation::process($db);
 $count = (int) $db->value('SELECT COUNT(*) FROM analysis_sessions');
-check($count === $before + 1 && (int) $db->value('SELECT COUNT(*) FROM predictions WHERE analysis_session_id = (SELECT MAX(id) FROM analysis_sessions)') === 5, 'yaklaşan maç kendiliğinden analiz edilir, verisi az olan atlanır');
+check($count === $before + 1 && (int) $db->value('SELECT COUNT(*) FROM predictions WHERE analysis_session_id = (SELECT MAX(id) FROM analysis_sessions)') === 7, 'yaklaşan maç kendiliğinden analiz edilir, verisi az olan atlanır');
 Automation::process($db);
 check((int) $db->value('SELECT COUNT(*) FROM analysis_sessions') === $count, 'üç saat dolmadan yeniden analiz edilmez');
 wipe($db);

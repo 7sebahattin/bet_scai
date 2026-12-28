@@ -36,3 +36,14 @@ Sabitler 2024/25 ve 2025/26 maçlarıyla seçildi, sonra donduruldu. 2026/27 yal
 - Ligde 100'den az sonuç veya takımda 3'ten az maç varsa tahmin üretilmez.
 - Güven: takımın 10'dan az maçı varsa ya da eksik sonucu varsa düşük, değilse orta. "Yüksek", canlı tahminler yeterince birikip doğrulanana kadar verilmez.
 - Sabitler `model_parameters` tablosundadır. Sürüm 1.0 değiştirilmez; yeni sabitler yeni sürüm olur ve onay ister ([Performans ve öğrenme](PERFORMANS_VE_OGRENME.md)).
+
+## Karşılıklı gol (28.12.2026)
+
+Olasılık, 1 / X / 2 ve 2.5 Alt / Üst tahminine uydurulmuş skor olasılıklarından toplanır (`ScoreMatrix::bothScore`). Her maç yalnızca önceki günlerin sonuçlarıyla tahmin edildi:
+
+| Beş lig | Maç | Model Log Loss | Hep lig ortalaması | Modelin ortalaması | Gerçekleşen |
+|---|---|---|---|---|---|
+| 2024/25 ve 2025/26 | 3504 | 0,6909 | 0,6882 | %58,1 | %54,6 |
+| 2026/27 | 744 | 0,6855 | 0,6861 | %57,8 | %56,6 |
+
+İlk dönemde model lig ortalamasından kötü (fark 0,0027 ± 0,0022), ikincide fark belirsiz (0,0005 ± 0,0049). "KG Var" fazla olası görünüyor. Bu yüzden karara katılmaz; canlı başarısı Performans sayfasında izlenir.

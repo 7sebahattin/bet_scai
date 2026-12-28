@@ -15,7 +15,7 @@ final class PerformanceService
     /** Bundan az maçta sonuçlar yorumlanmaz. */
     public const ENOUGH = 100;
     private const NAMES = [
-        'football' => ['1X2' => 'Maç sonucu', 'TOTAL' => '2.5 Alt / Üst'],
+        'football' => ['1X2' => 'Maç sonucu', 'TOTAL' => '2.5 Alt / Üst', 'BTTS' => 'Karşılıklı gol'],
         'basketball' => ['WINNER' => 'Maçı kazanan', 'HANDICAP' => 'Handikap, piyasa çizgisinde', 'TOTAL' => 'Toplam sayı, piyasa çizgisinde'],
     ];
     private const ODDS_RANGES = [[1, 1.5], [1.5, 2], [2, 3], [3, 5], [5, INF]];
@@ -126,11 +126,12 @@ final class PerformanceService
             $home = min(0.99, max(0.01, (float) ($r['home'] ?? 0.5)));
             return ['WINNER' => [$home, 1 - $home]];
         }
-        $r = $this->db->row("SELECT COUNT(*) AS n, SUM(m.home_score_regular > m.away_score_regular) AS home, SUM(m.home_score_regular = m.away_score_regular) AS draw, SUM(m.home_score_regular + m.away_score_regular > 2) AS over_line
+        $r = $this->db->row("SELECT COUNT(*) AS n, SUM(m.home_score_regular > m.away_score_regular) AS home, SUM(m.home_score_regular = m.away_score_regular) AS draw, SUM(m.home_score_regular + m.away_score_regular > 2) AS over_line, SUM(m.home_score_regular > 0 AND m.away_score_regular > 0) AS both_score
             FROM matches m JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports q ON q.id = l.sport_id WHERE q.code = 'football' AND l.is_active = 1 AND m.status = 'finished' AND m.match_date < ?", [$before]);
         $n = $r['n'] + 3;
         $over = ($r['over_line'] + 1) / ($r['n'] + 2);
-        return ['1X2' => [($r['home'] + 1) / $n, ($r['draw'] + 1) / $n, ($r['n'] - $r['home'] - $r['draw'] + 1) / $n], 'TOTAL' => [$over, 1 - $over]];
+        $both = ($r['both_score'] + 1) / ($r['n'] + 2);
+        return ['1X2' => [($r['home'] + 1) / $n, ($r['draw'] + 1) / $n, ($r['n'] - $r['home'] - $r['draw'] + 1) / $n], 'TOTAL' => [$over, 1 - $over], 'BTTS' => [$both, 1 - $both]];
     }
 
     /**

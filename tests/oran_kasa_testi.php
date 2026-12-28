@@ -17,6 +17,7 @@ use App\Football\MatchImporter;
 use App\Football\SyncService;
 use App\Odds\OddsBook;
 use App\Odds\OddsFiles;
+use App\Prediction\ScoreMatrix;
 use App\Odds\Decision;
 use App\Odds\OddsImporter;
 use App\Odds\TempobetReader;
@@ -65,6 +66,14 @@ $nba = [$event('Los Angeles Clippers', 'Philadelphia 76ers', $soon, [
 $quotes = OddsReader::events(json_encode($nba), false)[0]['quotes'];
 check(array_column($quotes, 'line') === [0.0, -4.0, -4.5, 221.5] && $near($quotes[2]['odds']['HOME'], 1.95), 'NBA: kazanan ile handikap ayrı, ortalama en yaygın çizgide');
 check(rejects(static fn () => OddsReader::events('{"message":"x"}', true)) && OddsReader::events('[]', true) === [], 'bozuk yanıt reddedilir');
+
+// 1xBet ayrıca saklanır; karşılıklı gol izlenir ama önerilmez
+$quotes = OddsReader::events(json_encode([$event('A', 'B', $soon, [$offer('onexbet', [$h2h('A', 'B', 2.2, 3.4, 3.3)])])]), true)[0]['quotes'];
+check($quotes === [['bookmaker' => 'onexbet', 'market' => '1X2', 'line' => 0.0, 'odds' => $quotes[0]['odds']]] && $quotes[0]['odds']['HOME'] === 2.2, '1xBet ayrı kaynak');
+check(Value::outcome('BTTS:YES', 0, 1, 1) === 'won' && Value::outcome('BTTS:YES', 0, 3, 0) === 'lost' && Value::outcome('BTTS:NO', 0, 0, 0) === 'won', 'karşılıklı gol sonucu');
+check(abs((new ScoreMatrix(1.4, 1.1))->bothScore() - (1 - exp(-1.4)) * (1 - exp(-1.1))) < 1e-6, 'karşılıklı gol olasılığı');
+check(OddsBook::model(['p_home' => 0.5, 'p_yes' => null], 'BTTS', 'YES', 0.0) === null && OddsBook::model(['p_home' => 0.5, 'p_yes' => '0.6'], 'BTTS', 'YES', 0.0)['win'] === 0.6, 'eski tahminde karşılıklı gol yok');
+check(Decision::groups([['code' => 'iddaa', 'is_manual' => false, 'market' => 'BTTS', 'line' => 0.0, 'captured_at' => '2026-01-01']], 'iddaa') === [], 'karşılıklı gol karara katılmaz');
 
 // Eşleştirme ve kredi
 (new Migrator($db, __DIR__ . '/../database/migrations'))->migrate();

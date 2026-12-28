@@ -2,7 +2,7 @@
 use App\Services\PredictionService;
 
 /** Beklenen: $row, $market ('' | sonuc | toplam), $minimum (yüzde). Seçenekler, istenirse ($fair) adil oranları ve bittiyse gerçekleşen. */
-$groups = ['sonuc' => ['home' => 'MS 1', 'draw' => 'MS X', 'away' => 'MS 2'], 'toplam' => ['over' => '2.5 Üst', 'under' => '2.5 Alt']];
+$groups = ['sonuc' => ['home' => 'MS 1', 'draw' => 'MS X', 'away' => 'MS 2'], 'toplam' => ['over' => '2.5 Üst', 'under' => '2.5 Alt'], 'kg' => ($row['p_yes'] ?? null) === null ? [] : ['yes' => 'KG Var', 'no' => 'KG Yok']];
 $outcome = PredictionService::outcome($row);
 ?>
 <dl class="options">

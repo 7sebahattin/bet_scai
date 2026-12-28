@@ -93,11 +93,14 @@ final class FootballAnalysis
             // Canlı sonuçlarla doğrulanana kadar "yüksek" güven verilmez.
             $low = $waiting > 0 || min($teams[0]['known'], $teams[1]['known']) < self::FEW_TEAM_MATCHES;
             $over = $prediction['over'];
+            $matrix = $predictor->scores($home, $away, $prediction);
+            $both = $matrix->bothScore();
             $result['saved'] += (int) $this->store->save($session, $versionId, (int) $m['id'], [
                 ['1X2:HOME', 0.0, $prediction['result'][0]], ['1X2:DRAW', 0.0, $prediction['result'][1]], ['1X2:AWAY', 0.0, $prediction['result'][2]],
                 ['TOTAL:OVER', FootballPredictor::LINE, $over], ['TOTAL:UNDER', FootballPredictor::LINE, 1 - $over],
+                ['BTTS:YES', 0.0, $both], ['BTTS:NO', 0.0, 1 - $both],
             ], $low ? 'low' : 'medium', $minimum, json_encode($features, JSON_THROW_ON_ERROR), $source);
-            $scores->save($session, $versionId, (int) $m['id'], ScoreService::football($predictor->scores($home, $away, $prediction), $prediction['result'], $prediction['goals']));
+            $scores->save($session, $versionId, (int) $m['id'], ScoreService::football($matrix, $prediction['result'], $prediction['goals']));
             $odds->attach((int) $m['id']);
         }
     }

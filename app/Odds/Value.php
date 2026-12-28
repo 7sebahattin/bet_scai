@@ -38,6 +38,8 @@ final class Value
             '1X2:HOME' => $home > $away ? 1 : -1,
             '1X2:DRAW' => $home === $away ? 1 : -1,
             '1X2:AWAY' => $away > $home ? 1 : -1,
+            'BTTS:YES' => $home > 0 && $away > 0 ? 1 : -1,
+            'BTTS:NO' => $home > 0 && $away > 0 ? -1 : 1,
             'HANDICAP:HOME' => $home + $line - $away,
             'HANDICAP:AWAY' => $away + $line - $home,
             'TOTAL:OVER' => $home + $away - $line,

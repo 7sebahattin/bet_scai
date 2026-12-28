@@ -12,7 +12,8 @@ final class PredictionService
     private const SELECT = "SELECT m.id, m.match_date, m.kickoff_at, m.date_confirmed, m.status, m.home_score_regular AS home_score, m.away_score_regular AS away_score, h.name AS home, a.name AS away,
             l.name AS league, l.code AS league_code, v.version, MIN(p.confidence) AS confidence, MAX(p.created_at) AS created_at,
             MAX(IF(x.code = 'HOME', p.probability, NULL)) AS p_home, MAX(IF(x.code = 'DRAW', p.probability, NULL)) AS p_draw, MAX(IF(x.code = 'AWAY', p.probability, NULL)) AS p_away,
-            MAX(IF(x.code = 'OVER', p.probability, NULL)) AS p_over, MAX(IF(x.code = 'UNDER', p.probability, NULL)) AS p_under, MIN(p.id) AS prediction_id
+            MAX(IF(x.code = 'OVER', p.probability, NULL)) AS p_over, MAX(IF(x.code = 'UNDER', p.probability, NULL)) AS p_under,
+            MAX(IF(x.code = 'YES', p.probability, NULL)) AS p_yes, MAX(IF(x.code = 'NO', p.probability, NULL)) AS p_no, MIN(p.id) AS prediction_id
         FROM predictions p JOIN matches m ON m.id = p.match_id JOIN seasons s ON s.id = m.season_id JOIN leagues l ON l.id = s.league_id JOIN sports q ON q.id = l.sport_id
         JOIN teams h ON h.id = m.home_team_id JOIN teams a ON a.id = m.away_team_id JOIN market_selections x ON x.id = p.market_selection_id JOIN model_versions v ON v.id = p.model_version_id
         WHERE q.code = 'football' AND p.analysis_session_id = (SELECT MAX(z.analysis_session_id) FROM predictions z WHERE z.match_id = p.match_id)";
@@ -92,6 +93,6 @@ final class PredictionService
         if ($row['status'] !== 'finished') {
             return [];
         }
-        return [['home', 'draw', 'away'][1 - ($row['home_score'] <=> $row['away_score'])], $row['home_score'] + $row['away_score'] > 2.5 ? 'over' : 'under'];
+        return [['home', 'draw', 'away'][1 - ($row['home_score'] <=> $row['away_score'])], $row['home_score'] + $row['away_score'] > 2.5 ? 'over' : 'under', $row['home_score'] > 0 && $row['away_score'] > 0 ? 'yes' : 'no'];
     }
 }

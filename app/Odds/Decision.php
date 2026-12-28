@@ -8,6 +8,8 @@ final class Decision
 {
     /** Oran kaynakları. "iddaa" elle yazılan oranı da kapsar, "piyasa" yabancı sitelerin ortalamasıdır. */
     public const SOURCES = ['iddaa' => 'iddaa', 'piyasa' => 'Yurt dışı'];
+    /** Yalnızca izlenen marketler: oranı ve tahmini kaydedilir, bahis önerilmez. KG sınavı docs/FUTBOL_MODELI.md içinde. */
+    public const WATCHED = ['BTTS'];
     /** İki iddaa okuması arasında en çok 14 saat geçer (gece 22.22, öğlen 12.20); bundan eski oranla karar verilmez. */
     private const FRESH_HOURS = 16;
 
@@ -41,7 +43,7 @@ final class Decision
      */
     public static function groups(array $groups, string $source, string $since = ''): array
     {
-        $groups = array_values(array_filter($groups, static fn (array $g): bool => $g['captured_at'] >= $since));
+        $groups = array_values(array_filter($groups, static fn (array $g): bool => $g['captured_at'] >= $since && !in_array($g['market'], self::WATCHED, true)));
         if ($source === 'piyasa') {
             return array_values(array_filter($groups, static fn (array $g): bool => $g['code'] === 'AVG'));
         }

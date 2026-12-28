@@ -50,7 +50,7 @@ final class OddsController
         }
         $sport = $match['sport'];
         $quotes = [];
-        foreach ($sport === 'football' ? ['1X2' => 0.0, 'TOTAL' => 2.5] : ['HANDICAP' => $request->decimal('cizgi_handicap'), 'TOTAL' => $request->decimal('cizgi_total'), 'WINNER' => 0.0] as $name => $line) {
+        foreach ($sport === 'football' ? ['1X2' => 0.0, 'TOTAL' => 2.5, 'BTTS' => 0.0] : ['HANDICAP' => $request->decimal('cizgi_handicap'), 'TOTAL' => $request->decimal('cizgi_total'), 'WINNER' => 0.0] as $name => $line) {
             $market = $name === 'WINNER' ? 'HANDICAP' : $name;
             $odds = [];
             foreach (OddsBook::MARKETS[$market] as $side) {

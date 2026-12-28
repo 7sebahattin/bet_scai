@@ -118,13 +118,13 @@ foreach ([$year - 2, $year - 1, $year] as $season) {
 }
 $result = $analysis->run($user, $day, ['E0', 'D1'], $filters);
 check($result['matches'] === 2 && $result['saved'] === 2 && str_contains($result['problems'][0], 'yeterli maçı yok'), 'iki maç kaydedilir, tanınmayan takımlar atlanır');
-check((int) $db->value('SELECT COUNT(*) FROM predictions') === 10 && (int) $db->value('SELECT COUNT(*) FROM prediction_features') === 2, 'maç başına beş seçenek ve bir dayanak');
+check((int) $db->value('SELECT COUNT(*) FROM predictions') === 14 && (int) $db->value('SELECT COUNT(*) FROM prediction_features') === 2, 'maç başına yedi seçenek ve bir dayanak');
 $service = new PredictionService($db);
 $row = $service->day($day, ['E0'])[0];
 check($near($row['p_home'] + $row['p_draw'] + $row['p_away'], 1, 3e-8) && $near($row['p_over'] + $row['p_under'], 1, 3e-8) && $row['p_home'] > 0.6, 'olasılıklar tutarlı');
 check($near((float) $db->value('SELECT MAX(ABS(fair_odds * probability - 1)) FROM predictions'), 0, 1e-3), 'adil oran 1 / olasılık');
 check((int) $db->value('SELECT COUNT(*) FROM predictions WHERE passed_filters <> (probability >= 0.5)') === 0, 'filtre işareti');
-check($analysis->run($user, $day, ['E0'], $filters)['saved'] === 0 && (int) $db->value('SELECT COUNT(*) FROM predictions') === 10, 'aynı tahmin yeniden kaydedilmez');
+check($analysis->run($user, $day, ['E0'], $filters)['saved'] === 0 && (int) $db->value('SELECT COUNT(*) FROM predictions') === 14, 'aynı tahmin yeniden kaydedilmez');
 check((int) $db->value('SELECT COUNT(*) FROM score_predictions') === 2 && $row['score']['home'] > $row['score']['away'] && $service->match((int) $row['id'])['score'] === $row['score'], 'skor tahmini de bir kez kaydedilir ve favoriyle uyuşur');
 $result = $analysis->run($user, $date($today), ['E0'], $filters);
 check($result['started'] === 1 && $result['matches'] === 0, 'başlamış maça tahmin yazılmaz');
@@ -132,7 +132,7 @@ check($result['started'] === 1 && $result['matches'] === 0, 'başlamış maça t
 $old = (float) $row['p_home'];
 $import([new MatchData(28, $names[11], $names[1], $date($today - 1), null, true, 0, 5)], $year + 0);
 $db->run("UPDATE matches SET home_score_regular = 0, away_score_regular = 6 WHERE match_date >= ? AND status = 'finished' AND home_team_id = (SELECT home_team_id FROM (SELECT home_team_id FROM matches WHERE id = ?) q)", [$date($today - 60), $row['id']]);
-check($analysis->run($user, $day, ['E0'], $filters)['saved'] >= 1 && (int) $db->value('SELECT COUNT(*) FROM predictions WHERE match_id = ?', [$row['id']]) === 10, 'yeni bilgiyle yeni kayıt eklenir, eskisi kalır');
+check($analysis->run($user, $day, ['E0'], $filters)['saved'] >= 1 && (int) $db->value('SELECT COUNT(*) FROM predictions WHERE match_id = ?', [$row['id']]) === 14, 'yeni bilgiyle yeni kayıt eklenir, eskisi kalır');
 $row = $service->day($day, ['E0'])[0];
 check((float) $row['p_home'] < $old && count($service->history(null, false, 1)['rows']) === 2, 'listede son tahmin gösterilir');
 $detail = $service->match((int) $row['id']);
@@ -141,7 +141,7 @@ check($detail['features']['missing_results'] >= 0 && $detail['features']['teams'
 $import([new MatchData(30, $names[11], $names[0], $day, "$day 15:00:00", true, 3, 0)], $year);
 $summary = $service->summary('E0');
 $done = $service->history('E0', true, 1)['rows'];
-check($summary['played'] === 1 && count($done) === 1 && PredictionService::outcome($done[0]) === ['home', 'over'] && $service->summary('D1')['played'] === 0, 'sonuçlanan tahmin');
+check($summary['played'] === 1 && count($done) === 1 && PredictionService::outcome($done[0]) === ['home', 'over', 'no'] && $service->summary('D1')['played'] === 0, 'sonuçlanan tahmin');
 check(count($store->evaluations((int) $store->version('football')['id'])) === 2 && (new FootballService($db))->matchDays($date($today + 1), $date($today + 9)) === [$day => 2], 'test sonuçları ve maç günleri');
 wipe($db);
 echo "Tüm tahmin testleri geçti.\n";

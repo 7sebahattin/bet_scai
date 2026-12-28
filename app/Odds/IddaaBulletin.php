@@ -134,10 +134,11 @@ final class IddaaBulletin
         [$code, $names] = match (($football ? 'f' : 'b') . ($market['t'] ?? '') . '_' . ($market['st'] ?? '')) {
             'f1_1' => ['1X2', ['1' => 'HOME', '0' => 'DRAW', '2' => 'AWAY']],
             'f2_101', 'b2_114' => ['TOTAL', ['Üst' => 'OVER', 'Alt' => 'UNDER']],
+            'f2_89' => ['BTTS', ['Var' => 'YES', 'Yok' => 'NO']],
             'b1_2', 'b2_113' => ['HANDICAP', ['1' => 'HOME', '2' => 'AWAY']],
             default => [null, []],
         };
-        $winner = ($market['t'] ?? null) === 1;
+        $winner = $code === 'BTTS' || ($market['t'] ?? null) === 1; // Çizgisi olmayan market
         if ($code === null || ($market['s'] ?? null) !== 1 || (!$winner && !is_numeric($market['sov'] ?? null))) {
             return null; // Modelde olmayan ya da oynanışa kapalı oyun
         }

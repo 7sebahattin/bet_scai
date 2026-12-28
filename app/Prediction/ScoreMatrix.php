@@ -91,6 +91,18 @@ final class ScoreMatrix
         return $p;
     }
 
+    /** İki takımın da gol atma olasılığı */
+    public function bothScore(): float
+    {
+        $p = 0.0;
+        foreach ($this->cells as $h => $row) {
+            foreach ($row as $a => $value) {
+                $p += $h > 0 && $a > 0 ? $value : 0.0;
+            }
+        }
+        return $p;
+    }
+
     /** @return array<string, float> En olası skorlar: "1-0" => olasılık */
     public function top(int $count): array
     {
