@@ -11,6 +11,7 @@ Durum: **Faz 7** tamam: planlanan bütün aşamalar bitti, site canlı kullanım
 - [Performans ve öğrenme](docs/PERFORMANS_VE_OGRENME.md)
 - [Sanal Kelly kasası](docs/SANAL_KASA.md)
 - [Skor tahmini](docs/SKOR_TAHMINI.md)
+- [Oran Laboratuvarı](docs/ORAN_LABORATUVARI.md)
 - [Güvenlik ve yedek](docs/GUVENLIK_VE_YEDEK.md)
 - [Yayınlama ve ilk kurulum](docs/FAZ0_KURULUM.md)
 - [Mimari ve veri kaynakları](docs/MIMARI.md)

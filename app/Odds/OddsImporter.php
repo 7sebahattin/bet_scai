@@ -38,26 +38,44 @@ final class OddsImporter
             if ($event['start'] <= time() || $event['quotes'] === []) {
                 continue; // Maç başladıktan sonraki oran kullanılmaz.
             }
-            $found = array_values(array_filter($matches, fn (array $m): bool => $this->score($m, $event) === 2));
-            if ($found === [] && $oneTeam) {
-                $found = array_values(array_filter($matches, fn (array $m): bool => $m['kickoff_at'] !== null && abs(strtotime($m['kickoff_at'] . ' UTC') - $event['start']) <= self::CLOSE_HOURS * 3600 && $this->score($m, $event) === 1));
-                if (count($found) === 1) {
-                    $partial[] = $event['home'] . ' - ' . $event['away'];
-                }
-            }
-            if (count($found) !== 1) {
+            [$match, $both] = $this->find($matches, $event, $oneTeam);
+            if ($match === null) {
                 $missing[] = $event['home'] . ' - ' . $event['away'];
                 continue;
             }
-            $this->db->transaction(function () use ($event, $found, $source): void {
+            if (!$both) {
+                $partial[] = $event['home'] . ' - ' . $event['away'];
+            }
+            $this->db->transaction(function () use ($event, $match, $source): void {
                 foreach ($event['quotes'] as $quote) {
-                    (new OddsBook($this->db))->save((int) $found[0]['id'], $quote['bookmaker'], $quote['market'], $quote['line'], $quote['odds'], $source);
+                    (new OddsBook($this->db))->save($match, $quote['bookmaker'], $quote['market'], $quote['line'], $quote['odds'], $source);
                 }
-                (new OddsBook($this->db))->attach((int) $found[0]['id']);
+                (new OddsBook($this->db))->attach($match);
             });
             $saved++;
         }
         return "$saved maçın oranı kaydedildi." . ($missing === [] ? '' : ' Eşleşmeyen: ' . implode(', ', $missing) . '.') . ($partial === [] ? '' : ' Tek takımdan tanınan: ' . implode(', ', $partial) . '.');
+    }
+
+    /**
+     * Olayın kendi maçlarımızdaki karşılığı.
+     *
+     * @param list<array<string, mixed>> $matches id, home_team_id, away_team_id, kickoff_at, start
+     * @param array{home: string, away: string, start: int} $event
+     * @return array{?int, bool} Maç; ikinci değer, iki takımın adı da tuttuysa true
+     */
+    public function find(array $matches, array $event, bool $oneTeam): array
+    {
+        $scores = array_map(fn (array $m): int => $this->score($m, $event), $matches);
+        $close = static fn (int $i): bool => $matches[$i]['kickoff_at'] !== null && abs(strtotime($matches[$i]['kickoff_at'] . ' UTC') - $event['start']) <= self::CLOSE_HOURS * 3600;
+        $found = array_keys($scores, 2, true);
+        // NBA'de aynı iki takım art arda iki gün oynayabilir; saati uyan seçilir.
+        $found = count($found) > 1 ? array_values(array_filter($found, $close)) : $found;
+        if ($found !== [] || !$oneTeam) {
+            return [count($found) === 1 ? (int) $matches[$found[0]]['id'] : null, true];
+        }
+        $found = array_values(array_filter(array_keys($scores, 1, true), $close));
+        return [count($found) === 1 ? (int) $matches[$found[0]]['id'] : null, false];
     }
 
     /** Tarihi uyan maçta kaç takımın adı tutuyor? @param array<string, mixed> $match @param array<string, mixed> $event */

@@ -18,6 +18,7 @@ use App\Football\TeamDirectory;
 use App\Odds\IddaaBulletin;
 use App\Odds\OddsFiles;
 use App\Odds\OddsImporter;
+use App\Odds\OddsPapi;
 use App\Odds\TempobetReader;
 use App\Security\Session;
 use App\Services\Automation;
@@ -93,7 +94,7 @@ final class SourcesController
 
     private function saveKey(string $source, #[\SensitiveParameter] string $key): ?string
     {
-        if (!in_array($source, [NbaFiles::SOURCE, OddsFiles::SOURCE], true)) {
+        if (!in_array($source, [NbaFiles::SOURCE, OddsFiles::SOURCE, OddsPapi::SOURCE], true)) {
             return 'Geçersiz kaynak.';
         }
         if (preg_match('/^[A-Za-z0-9_-]{16,100}$/', $key) !== 1) {
@@ -129,6 +130,7 @@ final class SourcesController
             'hasNbaKey' => ApiKeys::get(NbaFiles::SOURCE) !== null,
             'hasOddsKey' => ApiKeys::get(OddsFiles::SOURCE) !== null, 'credits' => OddsFiles::remaining($db),
             'lastOdds' => $db->value("SELECT MAX(o.captured_at) FROM odds_snapshots o JOIN data_sources d ON d.id = o.data_source_id WHERE d.code = 'odds_api'") ?: null,
+            'hasPapiKey' => ApiKeys::get(OddsPapi::SOURCE) !== null, 'papiLeft' => OddsPapi::remaining($db),
             'iddaa' => $db->row("SELECT imported_at, message FROM data_files WHERE file_key = ?", [IddaaBulletin::KEY]) ?: null,
             'tempobetUrl' => (string) $db->value("SELECT base_url FROM data_sources WHERE code = 'tempobet'"),
             'lastPaste' => $db->value("SELECT MAX(o.captured_at) FROM odds_snapshots o JOIN data_sources d ON d.id = o.data_source_id WHERE d.code = 'tempobet'") ?: null,

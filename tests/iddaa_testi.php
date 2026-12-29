@@ -64,7 +64,7 @@ $fake = new class () extends Downloader {
     public array $answers = [];
     public int $refuse = 0;
 
-    public function get(string $url, array $headers = []): string
+    public function get(string $url, array $headers = [], ?callable $enough = null): string
     {
         $this->calls[] = $url;
         if ($this->refuse !== 0) {

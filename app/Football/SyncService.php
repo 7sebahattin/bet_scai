@@ -12,6 +12,9 @@ use App\Core\Logger;
 use App\Odds\IddaaBulletin;
 use App\Odds\OddsFiles;
 use App\Odds\OddsImporter;
+use App\Odds\OddsPapi;
+use App\Odds\OddsPapiImporter;
+use App\Odds\OddsPapiReader;
 use App\Odds\OddsReader;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -37,6 +40,12 @@ final class SyncService
     private const NBA_PAUSE = 13;
     /** Oynanmakta olan NBA günleri: bugünden kaç gün öncesi ve sonrası. */
     private const NBA_DAYS = [-4, 7];
+
+    /** OddsPapi istekleri arasındaki süre; geçmiş oranlarda daha uzundur. */
+    private const PAPI_PAUSE = 2;
+    private const ARCHIVE_PAUSE = 5;
+    private const ARCHIVE_EMPTY = 30;
+    private const ARCHIVE_KEY = 'papi-arsiv';
 
     /** @param int $pauseSeconds TheSportsDB dakikada 30 isteğe izin verir; istekler arasında beklenir. */
     public function __construct(private readonly Database $db, private readonly Downloader $downloader = new Downloader(), private readonly int $pauseSeconds = 3)
@@ -72,7 +81,7 @@ final class SyncService
         foreach ($this->nbaFiles($current, $records) as $order => $files) {
             $due[$order] = ($due[$order] ?? []) + $files;
         }
-        if (($odds = OddsFiles::due($this->db, $records) + IddaaBulletin::due($this->db, $records)) !== []) {
+        if (($odds = OddsFiles::due($this->db, $records) + IddaaBulletin::due($this->db, $records) + OddsPapi::due($this->db, $records)) !== []) {
             $due[1] = ($due[1] ?? []) + $odds;
         }
         ksort($due);
@@ -114,6 +123,76 @@ final class SyncService
         }
     }
 
+    /**
+     * Biten maçların geçmiş oranlarını indirir. Süre dolunca durur, kalanını sonraki tur alır. İstekler aylık haktan düşmez.
+     *
+     * @return int İşlenen maç sayısı
+     */
+    public function archive(int $end): int
+    {
+        $key = ApiKeys::get(OddsPapi::SOURCE);
+        if ($key === null || !OddsPapi::ready($this->db) || isset($this->blockedSources()[OddsPapi::SOURCE]) || (int) $this->db->value("SELECT GET_LOCK('bet_scai_arsiv', 0)") !== 1) {
+            return 0;
+        }
+        try {
+            $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [OddsPapi::SOURCE]);
+            $importer = new OddsPapiImporter($this->db);
+            $count = $empty = 0;
+            $problem = null;
+            while (time() < $end && ($match = $importer->next()) !== null) {
+                try {
+                    $this->archiveMatch($importer, $match, (int) $source['id'], $source['base_url'], $key);
+                    $count++;
+                    $empty = 0;
+                } catch (DownloadError | FormatError $e) {
+                    $status = $e instanceof DownloadError ? $e->httpStatus : 200;
+                    // Anahtar ya da hak sorunu maçın suçu değildir: tur biter, maç sırada kalır.
+                    if (in_array($status, [401, 403, 429], true)) {
+                        $problem = $e->getMessage();
+                        break;
+                    }
+                    $importer->failed((int) $match['match_id'], $status === 404);
+                    // Tek tük maçın geçmişi olmayabilir; art arda gelirse sorun kaynaktadır.
+                    if (!in_array($status, [200, 404], true) || ++$empty === self::ARCHIVE_EMPTY) {
+                        $problem = $e->getMessage();
+                        break;
+                    }
+                }
+            }
+            if ($problem !== null || $count > 0) {
+                $this->db->run('INSERT IGNORE INTO data_files (file_key, data_source_id) VALUES (?, ?)', [self::ARCHIVE_KEY, $source['id']]);
+                $this->db->run('UPDATE data_files SET imported_at = IF(?, ?, imported_at), failed_at = ?, message = ? WHERE file_key = ?', [(int) ($count > 0), utc_now(), $problem === null ? null : utc_now(), $problem === null ? "$count maçın geçmiş oranı indi." : 'Geçmiş oranlar (OddsPapi): ' . $problem, self::ARCHIVE_KEY]);
+            }
+            return $count;
+        } finally {
+            $this->db->value("SELECT RELEASE_LOCK('bet_scai_arsiv')");
+        }
+    }
+
+    /** @param array<string, mixed> $match */
+    private function archiveMatch(OddsPapiImporter $importer, array $match, int $sourceId, string $baseUrl, #[\SensitiveParameter] string $key): void
+    {
+        $books = OddsPapi::archiveSet($this->db, (int) $match['step']);
+        $markets = OddsPapi::markets($this->db, $match['sport'] === 'football');
+        $ids = implode(',', array_merge(...array_values(array_map(static fn (array $m): array => array_values($m['outcomes']), $markets))));
+        $get = function (array $slugs) use ($match, $markets, $ids, $sourceId, $baseUrl, $key): array {
+            if ($this->pauseSeconds > 0) {
+                sleep(self::ARCHIVE_PAUSE);
+            }
+            $path = "/v4/historical-odds?fixtureId={$match['external_id']}&bookmakers=" . implode(',', array_map(rawurlencode(...), $slugs)) . "&outcomeId=$ids";
+            return OddsPapiReader::history($this->download($sourceId, OddsPapi::SOURCE, OddsPapi::url($baseUrl, $path, $key), $path), $markets, (int) strtotime($match['starts_at'] . ' UTC'));
+        };
+        $slugs = array_map(strval(...), array_keys($books));
+        $history = $slugs === [] ? [] : $get($slugs);
+        if ($history === [] && count($slugs) > 1) {
+            // Kaynak, şirketlerden biri okunamazsa hepsini boş döndürüyor; tek tek sorulur.
+            foreach ($slugs as $slug) {
+                $history += $get([$slug]);
+            }
+        }
+        $importer->store((int) $match['match_id'], $books, $history);
+    }
+
     /** @return list<array<string, mixed>> Son denemesi başarısız olan dosyalar */
     public function failures(): array
     {
@@ -145,11 +224,15 @@ final class SyncService
     {
         try {
             $source = $this->db->row('SELECT id, base_url FROM data_sources WHERE code = ?', [$code]);
+            if ($code === OddsPapi::SOURCE) {
+                OddsPapi::saveAccount($this->db, OddsPapiReader::account($this->download((int) $source['id'], $code, OddsPapi::url($source['base_url'], '/v4/account', $key), '/v4/account')));
+                return null;
+            }
             // The Odds API'nin spor listesi kredi harcamaz.
             [$path, $header] = $code === OddsFiles::SOURCE ? ['/v4/sports', 'x-api-key: '] : ['/v1/teams', 'Authorization: '];
             $this->download((int) $source['id'], $code, $source['base_url'] . $path, $path, [$header . $key]);
             return null;
-        } catch (DownloadError $e) {
+        } catch (DownloadError | FormatError $e) {
             return $e->getMessage();
         }
     }
@@ -216,6 +299,24 @@ final class SyncService
         return trim(($absent === [] ? '' : 'Bültende bulunamayan lig: ' . implode(', ', $absent) . '. ') . implode(' ', $parts)) ?: 'Bültende liglerimizden maç yok.';
     }
 
+    /** @param array<string, mixed> $file */
+    private function importOddsPapi(int $sourceId, string $baseUrl, array $file): string
+    {
+        $get = fn (?callable $enough = null): string => $this->download($sourceId, OddsPapi::SOURCE, OddsPapi::url($baseUrl, $file['path'], (string) ApiKeys::get(OddsPapi::SOURCE)), $file['path'], [], $enough);
+        switch ($file['kind']) {
+            case 'hesap':
+                return OddsPapi::saveAccount($this->db, OddsPapiReader::account($get()));
+            case 'marketler':
+                $total = OddsPapiReader::total($get(static fn (string $part): bool => OddsPapiReader::total($part) !== null)) ?? throw new FormatError('2.5 gol marketi listede bulunamadı.');
+                OddsPapi::saveTotal($this->db, $total);
+                return 'Market numaraları alındı.';
+            case 'maclar':
+                return (new OddsPapiImporter($this->db))->link(OddsPapiReader::fixtures($get()), $file['league']);
+            default:
+                return (new OddsPapiImporter($this->db))->save(OddsPapiReader::odds($get(), OddsPapi::markets($this->db, true)));
+        }
+    }
+
     /** @return list<array<string, mixed>> Bitmemiş maçı olan haftalar */
     private function openRounds(): array
     {
@@ -252,9 +353,10 @@ final class SyncService
     private function sourceWait(string $source): int
     {
         $wait = $this->limitWait($source);
-        if ($source === NbaFiles::SOURCE && $this->pauseSeconds > 0) {
+        $pause = [NbaFiles::SOURCE => self::NBA_PAUSE, OddsPapi::SOURCE => self::PAPI_PAUSE][$source] ?? 0;
+        if ($pause > 0 && $this->pauseSeconds > 0) {
             $last = $this->db->value('SELECT MAX(r.requested_at) FROM api_request_logs r JOIN data_sources d ON d.id = r.data_source_id WHERE d.code = ?', [$source]);
-            $wait = max($wait, $last === null ? 0 : strtotime($last . ' UTC') + self::NBA_PAUSE - time());
+            $wait = max($wait, $last === null ? 0 : strtotime($last . ' UTC') + $pause - time());
         }
         return $wait;
     }
@@ -276,6 +378,7 @@ final class SyncService
                 NbaFiles::SOURCE => $this->importNba((int) $source['id'], $source['base_url'], $file),
                 OddsFiles::SOURCE => (new OddsImporter($this->db))->import(OddsReader::events($this->download((int) $source['id'], OddsFiles::SOURCE, $source['base_url'] . $file['path'], $file['path'], ['x-api-key: ' . ApiKeys::get(OddsFiles::SOURCE)]), $file['league'] !== 'NBA'), $file['league']),
                 IddaaBulletin::SOURCE => $this->importIddaa((int) $source['id'], $source['base_url'], $file),
+                OddsPapi::SOURCE => $this->importOddsPapi((int) $source['id'], $source['base_url'], $file),
                 default => $this->importFootball((int) $source['id'], $source['base_url'], $file),
             };
             $message = mb_substr($message, 0, 255);
@@ -305,8 +408,8 @@ final class SyncService
         return (new MatchImporter($this->db))->import($matches, $file['source'], $file['league'], $file['season']);
     }
 
-    /** @param list<string> $headers Günlüğe yazılmaz */
-    private function download(int $sourceId, string $source, string $url, string $endpoint, #[\SensitiveParameter] array $headers = []): string
+    /** @param list<string> $headers Günlüğe yazılmaz; $url de yazılmaz, yalnızca $endpoint yazılır */
+    private function download(int $sourceId, string $source, #[\SensitiveParameter] string $url, string $endpoint, #[\SensitiveParameter] array $headers = [], ?callable $enough = null): string
     {
         if ($source === 'thesportsdb') {
             $last = $this->db->value('SELECT MAX(requested_at) FROM api_request_logs WHERE data_source_id = ?', [$sourceId]);
@@ -320,14 +423,14 @@ final class SyncService
         $status = 200;
         $error = null;
         try {
-            return $this->downloader->get($url, $headers);
+            return $this->downloader->get($url, $headers, $enough);
         } catch (DownloadError $e) {
             $status = $e->httpStatus;
             $error = $e->logCode;
             throw $e;
         } finally {
             // Kredili kaynak (The Odds API) harcanan ve kalan krediyi başlıkta bildirir.
-            $credits = (int) ($this->downloader->responseHeaders['x-requests-last'] ?? 0);
+            $credits = $source === OddsPapi::SOURCE ? OddsPapi::cost($endpoint) : (int) ($this->downloader->responseHeaders['x-requests-last'] ?? 0);
             $remaining = $this->downloader->responseHeaders['x-requests-remaining'] ?? null;
             $this->db->run('INSERT INTO api_request_logs (data_source_id, endpoint, params_hash, http_status, duration_ms, credits_used, error_code, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [$sourceId, mb_substr($endpoint, 0, 190), hash('sha256', $endpoint), $status === 0 ? null : $status, intdiv(hrtime(true) - $start, 1_000_000), $credits, $error, utc_now()]);

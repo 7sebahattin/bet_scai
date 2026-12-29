@@ -19,19 +19,19 @@ final class FootballBacktest
     }
 
     /**
-     * Belirli günlerin sınavı; $toDay dahil değildir.
+     * Belirli günlerin sınavı; $toDay dahil değildir. $both ise tahmine karşılıklı gol olasılığı ("both") da eklenir.
      *
      * @param list<array{day: int, season: int, home: int, away: int, h: int, a: int}> $matches
      * @param array<string, float> $params
      * @return list<array{match: array<string, int>, prediction: array<string, mixed>}>
      */
-    public static function days(array $matches, int $fromDay, int $toDay, array $params): array
+    public static function days(array $matches, int $fromDay, int $toDay, array $params, bool $both = false): array
     {
-        return self::walk($matches, static fn (array $m): bool => $m['day'] >= $fromDay && $m['day'] < $toDay, $params);
+        return self::walk($matches, static fn (array $m): bool => $m['day'] >= $fromDay && $m['day'] < $toDay, $params, $both);
     }
 
     /** @param list<array<string, int>> $matches @param callable(array<string, int>): bool $wanted @param array<string, float> $params @return list<array{match: array<string, int>, prediction: array<string, mixed>}> */
-    private static function walk(array $matches, callable $wanted, array $params): array
+    private static function walk(array $matches, callable $wanted, array $params, bool $both = false): array
     {
         $results = [];
         $predictor = null;
@@ -48,7 +48,8 @@ final class FootballBacktest
                 }
                 $predictor = new FootballPredictor($known, $day, $m['season'], $params);
             }
-            $results[] = ['match' => $m, 'prediction' => $predictor->predict($m['home'], $m['away'])];
+            $prediction = $predictor->predict($m['home'], $m['away']);
+            $results[] = ['match' => $m, 'prediction' => $both ? $prediction + ['both' => $predictor->scores($m['home'], $m['away'], $prediction)->bothScore()] : $prediction];
         }
         return $results;
     }

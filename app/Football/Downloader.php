@@ -7,14 +7,20 @@ namespace App\Football;
 class Downloader
 {
     private const MAX_BYTES = 6_000_000;
+    private const ASK_BYTES = 200_000;
 
     /** @var array<string, string> Son yanıtın başlıkları, küçük harfle */
     public array $responseHeaders = [];
 
-    /** @param list<string> $headers */
-    public function get(string $url, #[\SensitiveParameter] array $headers = []): string
+    /**
+     * @param list<string> $headers
+     * @param (callable(string): bool)|null $enough Aranan parça geldiyse indirmeyi yarıda bitirir; her 200 KB'de bir sorulur
+     */
+    public function get(#[\SensitiveParameter] string $url, #[\SensitiveParameter] array $headers = [], ?callable $enough = null): string
     {
         $body = '';
+        $asked = 0;
+        $stopped = false;
         $this->responseHeaders = [];
         $curl = curl_init($url);
         curl_setopt_array($curl, [
@@ -31,8 +37,15 @@ class Downloader
                 }
                 return strlen($line);
             },
-            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, &$asked, &$stopped, $enough): int {
                 $body .= $chunk;
+                if ($enough !== null && strlen($body) - $asked > self::ASK_BYTES) {
+                    $asked = strlen($body);
+                    $stopped = $enough($body);
+                    if ($stopped) {
+                        return 0;
+                    }
+                }
                 return strlen($body) > self::MAX_BYTES ? 0 : strlen($chunk);
             },
         ]);
@@ -40,7 +53,7 @@ class Downloader
         $error = curl_errno($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
-        if ($ok === false) {
+        if ($ok === false && !($stopped && $status === 200)) {
             $ip = (string) curl_getinfo($curl, CURLINFO_PRIMARY_IP);
             $reason = match ($error) {
                 CURLE_COULDNT_RESOLVE_HOST => 'Sunucu, kaynağın adresini bulamadı',

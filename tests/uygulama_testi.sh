@@ -33,7 +33,7 @@ bekle "$(yon /)" "$a/kurulum" 'hesap yokken kurulum açılır'
 bekle "$(gonder /kurulum access_key=yanlis username=yonetici "password=$s1" "password_repeat=$s1")" 422 'yanlış anahtar reddedilir'
 bekle "$(gonder /kurulum "access_key=$ANAHTAR" username=yonetici password=kisa password_repeat=kisa)" 422 'kısa şifre reddedilir'
 bekle "$(gonder /kurulum "access_key=$ANAHTAR" username=yonetici "password=$s1" "password_repeat=$s1")" 303 'hesap oluşur'
-for y in / /gunluk-analiz /futbol /basketbol /tahminler /bahisler /kasa /sanal-kasa /performans /modeller /veri-kaynaklari /ayarlar /assets/css/app.css; do
+for y in / /gunluk-analiz /futbol /basketbol /tahminler /bahisler /kasa /sanal-kasa /performans /laboratuvar /modeller /veri-kaynaklari /ayarlar /assets/css/app.css; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' $a/yok-boyle)" 404 'olmayan sayfa'
@@ -53,7 +53,7 @@ done
 # Futbol ekranları: ağ kullanmadan, uydurma iki maçla
 gun="$(php -r 'echo gmdate("Y-m-d", time() + 60 * 86400);')"
 php "$kok/tests/ornek_maclar.php"
-for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futbol/takim?id=1' '/veri-kaynaklari'; do
+for y in '/futbol?bolum=sonuclar' '/futbol?bolum=puan' '/futbol/mac?id=1' '/futbol/takim?id=1' '/veri-kaynaklari' '/laboratuvar?market=nba' '/laboratuvar?market=bozuk'; do
   bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "sayfa açılır: $y"
 done
 istek "$a/futbol?bolum=sonuclar" | grep 'Arsenal' >/dev/null || hata 'maç verisi görünmüyor'
@@ -65,7 +65,7 @@ done
 for y in '/basketbol?bolum=siralama' '/gunluk-analiz?spor=basketbol' '/gunluk-analiz?tarih=%00' '/gunluk-analiz?spor=basketbol&tarih=%00' '/tahminler?spor=basketbol&durum=sonuclanan'; do bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a$y")" 200 "$y"; done
 bekle "$(istek -o "$g/yanit" -w '%{http_code}' "$a/basketbol/mac?id=1")" 404 'futbol maçı basketbol sayfasında açılmaz'
 bekle "$(gonder /veri-kaynaklari islem=anahtar kaynak=manual anahtar=deneme-anahtari-123456)" 422 'bilinmeyen kaynağın anahtarı reddedilir'
-for k in balldontlie odds_api; do
+for k in balldontlie odds_api oddspapi; do
   bekle "$(gonder /veri-kaynaklari islem=anahtar kaynak=$k anahtar=kisa)" 422 "bozuk anahtar reddedilir: $k"
   bekle "$(gonder /veri-kaynaklari islem=anahtar kaynak=$k anahtar=deneme-anahtari-123456)" 422 "denenemeyen anahtar kaydedilmez: $k"
 done

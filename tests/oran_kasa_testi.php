@@ -118,7 +118,7 @@ $db->run('DELETE FROM odds_snapshots');
 $site = new class () extends Downloader {
     public int $calls = 0;
 
-    public function get(string $url, array $headers = []): string
+    public function get(string $url, array $headers = [], ?callable $enough = null): string
     {
         $this->calls++;
         throw new DownloadError('Ret', 'ROBOT', 403);
@@ -137,7 +137,7 @@ $fake = new class () extends Downloader {
     public array $answers = [];
     public int $left = 480;
 
-    public function get(string $url, array $headers = []): string
+    public function get(string $url, array $headers = [], ?callable $enough = null): string
     {
         $this->calls[] = [$url, $headers];
         $cost = str_contains($url, 'spreads') ? 3 : 2;

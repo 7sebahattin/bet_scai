@@ -40,6 +40,8 @@ Tabloların kesin hali `database/migrations` içindeki SQL dosyalarıdır. Bu be
 | `team_ratings` * | team_id, rating_type, rating, after_match_id, valid_from, model_version_id | (team_id, rating_type, after_match_id, model_version_id) |
 | `player_absences` * | player_id, match_id, reason, reported_at, data_source_id | (player_id, match_id, reported_at, data_source_id) |
 | `odds_snapshots` | match_id, bookmaker_id, market_selection_id, line_value, decimal_odds, snapshot_group, captured_at, data_source_id, is_closing | (snapshot_group, market_selection_id, line_value), ix (match_id, captured_at) |
+| `odds_archive` | match_id, external_id, starts_at, step, attempts, checked_at, model_version_id, model_probabilities | match_id, external_id, ix (step, checked_at) |
+| `odds_history` | match_id, bookmaker_id, market_id, line_value, first_odds, first_at, day_odds, closing_odds | (match_id, bookmaker_id, market_id, line_value) |
 
 - Ertelenen maç: `external_ids` ile bulunur ve tarihi güncellenir, ikinci kayıt açılmaz.
 - `snapshot_group`: aynı şirketin aynı anda verdiği karşılıklı oranlar. Marj yalnızca bu grup içinde hesaplanır.

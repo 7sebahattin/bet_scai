@@ -100,7 +100,7 @@ $fake = new class () extends Downloader {
     /** @var callable(string): string */
     public $answer;
 
-    public function get(string $url, array $headers = []): string
+    public function get(string $url, array $headers = [], ?callable $enough = null): string
     {
         $this->urls[] = $url;
         return ($this->answer)($url);

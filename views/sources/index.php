@@ -47,6 +47,13 @@ use App\Odds\IddaaBulletin;
     <?php $source = 'odds_api'; require __DIR__ . '/key_form.php'; ?>
     <?php if ($hasOddsKey): ?></details><?php endif; ?>
 </section>
+<section class="panel mb-4" id="oddspapi">
+    <h2><?= icon('veritabani', 44) ?>Oran Laboratuvarı (OddsPapi)</h2>
+    <?php if ($hasPapiKey): ?><p>Anahtar kayıtlı. Pinnacle'ın karşılıklı gol oranı ve biten maçların geçmiş oranları kendiliğinden iniyor. Bu ay <?= $papiLeft ?> istek hakkı kaldı; geçmiş oranlar bu haktan düşmez. <a href="/laboratuvar">Laboratuvarı aç</a></p><details><summary>Anahtarı değiştir</summary><?php else: ?>
+    <p>İsteğe bağlı. <a href="https://oddspapi.io/en/pricing" rel="noreferrer">oddspapi.io</a> adresinde ücretsiz planla hesap açın, hesabınızdaki API anahtarını buraya yapıştırın. Pinnacle'ın karşılıklı gol oranı ve Ocak 2026'dan beri oynanan maçların geçmiş oranları iner. Kart bilgisi gerekmez.</p><?php endif; ?>
+    <?php $source = 'oddspapi'; require __DIR__ . '/key_form.php'; ?>
+    <?php if ($hasPapiKey): ?></details><?php endif; ?>
+</section>
 <section class="panel mb-4">
     <h2><?= icon('bahisler', 44) ?>iddaa oranları</h2>
     <p>iddaa.com bülteni her gün <?= IddaaBulletin::timesText() ?> saatlerinde, ayrıca maçlara <?= IddaaBulletin::BEFORE_MINUTES ?> dakika kala okunur. Önümüzdeki 24 saatte maç yoksa hiç istek gitmez. Anahtar gerekmez. Standart oranlar kaydedilir; iddaa.com üyelerine verilen Kral Oran biraz daha yüksektir.</p>
@@ -99,8 +106,9 @@ use App\Odds\IddaaBulletin;
             <div><dt>NBA</dt><dd><a href="https://www.balldontlie.io/" rel="noreferrer">balldontlie</a></dd></div>
             <div><dt>Geçmiş sezonlar ve program</dt><dd><a href="https://github.com/openfootball" rel="noreferrer">openfootball</a></dd></div>
             <div><dt>Karşılaştırma oranları</dt><dd><a href="https://the-odds-api.com/" rel="noreferrer">The Odds API</a></dd></div>
+            <div><dt>Geçmiş oranlar</dt><dd><a href="https://oddspapi.io/en" rel="noreferrer">OddsPapi</a></dd></div>
             <div><dt>iddaa oranları</dt><dd><a href="https://www.iddaa.com/program/futbol" rel="noreferrer">iddaa.com</a></dd></div>
         </dl>
-        <p class="muted mb-0">Hepsi ücretsiz kullanılır. NBA ve karşılaştırma oranları için kendi ücretsiz anahtarınız gerekir.</p>
+        <p class="muted mb-0">Hepsi ücretsiz kullanılır. NBA, karşılaştırma ve geçmiş oranlar için kendi ücretsiz anahtarınız gerekir.</p>
     </section></div>
 </div>
