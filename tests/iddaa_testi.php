@@ -15,6 +15,7 @@ use App\Football\MatchImporter;
 use App\Football\SyncService;
 use App\Odds\IddaaBulletin;
 use App\Odds\OddsBook;
+use App\Odds\Value;
 use App\Services\PredictionStore;
 use App\Services\ValueService;
 
@@ -163,10 +164,10 @@ $find = static fn (): array => (new ValueService($db))->find(['spor' => 'futbol'
 $sites = static fn (): array => array_values(array_unique(array_column($find()['rows'], 'bookmaker')));
 check($sites() === ['iddaa'] && $find()['rows'][0]['average'] !== null, 'değer iddaa oranından, piyasa oranı yanında');
 check($find()['above'] === [] && $find()['compared'] === 3, 'iddaa piyasanın altındayken ayrı liste boş');
-// iddaa 1.8 / 3.0 / 3.1 idi. Deplasman oranı 4.0 olursa: marjsız piyasa olasılığı (1/3,7) / (1/2,1 + 1/3,5 + 1/3,7)
+// iddaa 1.8 / 3.0 / 3.1 idi. Deplasman oranı 4.0 olursa piyasa oranını (3.7) geçer; değeri marjsız piyasa olasılığıyla hesaplanır
 $book->save($id('Arsenal'), 'iddaa', '1X2', 0.0, ['HOME' => 1.8, 'DRAW' => 3.0, 'AWAY' => 4.0], 'iddaa');
 $above = $find()['above'];
-check(count($above) === 1 && $above[0]['side'] === 'AWAY' && $above[0]['average'] === 3.7 && abs($above[0]['market_ev'] - (4.0 * (1 / 3.7) / (1 / 2.1 + 1 / 3.5 + 1 / 3.7) - 1)) < 1e-9, 'piyasanın üstündeki oran ayrı listede');
+check(count($above) === 1 && $above[0]['side'] === 'AWAY' && $above[0]['average'] === 3.7 && abs($above[0]['market_ev'] - (4.0 * Value::market(['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.7])['fair']['AWAY'] - 1)) < 1e-9 && (new ValueService($db))->strong() === 1, 'piyasanın üstündeki oran ayrı listede');
 $db->run("UPDATE odds_snapshots o JOIN bookmakers b ON b.id = o.bookmaker_id SET o.captured_at = ? WHERE b.code = 'AVG'", [$at(time() - 25 * 3600)]);
 check($find()['above'] === [] && $find()['compared'] === 0, 'eski piyasa oranıyla karşılaştırılmaz');
 $book->save($id('Arsenal'), $book->manualBookmaker('Sitem'), '1X2', 0.0, ['HOME' => 1.9], 'manual');

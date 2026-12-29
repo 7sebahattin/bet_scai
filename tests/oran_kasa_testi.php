@@ -31,7 +31,12 @@ $near = static fn (?float $a, float $b, float $e = 1e-6): bool => $a !== null &&
 
 // Hesaplar (elle doğrulanabilir sayılar)
 $m = Value::market(['HOME' => 2.0, 'DRAW' => 4.0, 'AWAY' => 3.2]);
-check($near($m['margin'], 0.0625) && $near(array_sum($m['fair']), 1) && $near($m['fair']['HOME'], 0.5 / 1.0625), 'marj ve marjsız olasılık');
+$k = static fn (float $fair, float $odds): float => log($fair) / log(1 / $odds);
+check($near($m['margin'], 0.0625) && $near(array_sum($m['fair']), 1) && $near($k($m['fair']['HOME'], 2.0), $k($m['fair']['AWAY'], 3.2)) && $near($k($m['fair']['HOME'], 2.0), $k($m['fair']['DRAW'], 4.0)), 'marj ve marjsız olasılık: bütün seçeneklerde aynı üs');
+// 1/1,25 = 0,8 ve 1/2,5 = 0,4: 0,8^k + 0,4^k = 1 denkleminin kökü k = 1,421586 (orantılı yöntem 0,6667 derdi)
+check($near(Value::market(['OVER' => 1.25, 'UNDER' => 2.5])['fair']['OVER'], 0.728172, 2e-6) && $near(Value::market(['OVER' => 1.9, 'UNDER' => 1.9])['fair']['OVER'], 0.5), 'marjın çoğu düşük ihtimalli seçenektedir');
+$odd = [Value::market(['OVER' => 1000.0, 'UNDER' => 1000.0])['fair'], Value::market(['OVER' => 1.001, 'UNDER' => 1.001])['fair'], Value::market(['OVER' => 2.1, 'UNDER' => 2.1])['fair']];
+check($odd == array_fill(0, 3, ['OVER' => 0.5, 'UNDER' => 0.5]) && $near(array_sum(Value::market(['HOME' => 1.01, 'DRAW' => 500.0, 'AWAY' => 1000.0])['fair']), 1), 'uç oranlarda da sonuç verir');
 check($near(Value::expected(0.55, 2.0), 0.10) && $near(Value::expected(0.45, 2.0, 0.10), 0.0), 'değer ve iade payı');
 check($near(Value::blend(0.6, 0.5), 0.55) && $near(Value::blend(0.45, 0.5, 0.10), 0.45), 'temkinli olasılık');
 foreach ([['1X2:HOME', 0, 2, 1, 'won'], ['1X2:DRAW', 0, 1, 1, 'won'], ['1X2:AWAY', 0, 2, 1, 'lost'], ['TOTAL:OVER', 2.5, 2, 1, 'won'], ['TOTAL:UNDER', 3, 2, 1, 'void'], ['TOTAL:UNDER', 2.5, 2, 1, 'lost'],
@@ -181,7 +186,7 @@ $read = static fn (int $id): array => $book->read([$id => $book->prediction($id)
 $groups = $read($football_match);
 check(array_column($groups, 'code') === ['AVG', 'pinnacle', 'AVG'], 'oran takımları');
 $home = $groups[0]['options']['HOME'];
-$fair = 0.5 / (0.5 + 1 / 3.6 + 1 / 3.8);
+$fair = Value::market(['HOME' => 2.0, 'DRAW' => 3.6, 'AWAY' => 3.8])['fair']['HOME'];
 check($near($home['ev'], 0.55 * 2.1 - 1) && $near($home['market'], $fair) && $near($home['safe_ev'], (0.55 + $fair) / 2 * 2.1 - 1), 'değer modelden, temkinli değer Pinnacle ile');
 $book->attach($football_match);
 check((int) $db->value('SELECT COUNT(*) FROM predictions WHERE offered_odds IS NOT NULL') === 0 && (new ValueService($db))->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => -100])['rows'] === [], 'piyasa ortalaması oynanabilir oran sayılmaz');
@@ -196,6 +201,12 @@ check($book->manualBookmaker(' sitem') === $book->manualBookmaker('Sitem') && $b
 $groups = $read($football_match);
 check($groups[0]['is_manual'] && $groups[0]['margin'] === null && $groups[0]['options']['HOME']['fair'] === null && $near($groups[0]['options']['HOME']['market'], $fair), 'eksik markette marj yok, piyasa Pinnacle');
 check((float) $db->value('SELECT offered_odds FROM predictions WHERE id = ?', [$stored['id']]) === 2.1, 'yazılan oran değişmez');
+// Yabancı oran 12 saatten eskiyse piyasa sayılmaz; şirketin kendi oranı da kendisini doğrulamaz
+$foreign = "bookmaker_id IN (SELECT id FROM bookmakers WHERE code IN ('pinnacle', 'AVG'))";
+$db->run("UPDATE odds_snapshots SET captured_at = captured_at - INTERVAL 13 HOUR WHERE $foreign");
+$alone = array_find($read($football_match), static fn (array $g): bool => $g['code'] === 'iddaa' && $g['market'] === '1X2');
+check($alone['options']['HOME']['market'] === null && $alone['options']['HOME']['safe_ev'] === null && $alone['options']['HOME']['fair'] !== null && $alone['options']['HOME']['ev'] > 0 && Decision::make($read($football_match), 'medium', 'iddaa')['state'] === 'alone', 'bağımsız piyasa oranı yoksa bahis yok');
+$db->run("UPDATE odds_snapshots SET captured_at = captured_at + INTERVAL 13 HOUR WHERE $foreign");
 $book->save($football_match, 'AVG', '1X2', 0.0, ['HOME' => 1.9, 'DRAW' => 3.7, 'AWAY' => 4.0], 'odds_api');
 check(array_column($read($football_match), 'code')[1] === 'iddaa' && $read($football_match)[2]['options']['HOME']['odds'] === 1.9, 'son oran geçerlidir');
 $filters = ['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => 0];

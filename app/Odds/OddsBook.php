@@ -15,6 +15,8 @@ final class OddsBook
     public const MARKETS = ['1X2' => ['HOME', 'DRAW', 'AWAY'], 'TOTAL' => ['OVER', 'UNDER'], 'BTTS' => ['YES', 'NO'], 'HANDICAP' => ['HOME', 'AWAY']];
     /** Piyasa olasılığının alındığı şirketler, öncelik sırasıyla */
     private const REFERENCES = ['pinnacle', 'AVG'];
+    /** Yabancı oranlar 8 saatte bir yenilenir; karşılaştırılan orandan bundan daha eski olan piyasa sayılmaz. */
+    private const REFERENCE_HOURS = 12;
 
     public function __construct(private readonly Database $db)
     {
@@ -59,7 +61,8 @@ final class OddsBook
      * Maçların geçerli oranları ve her seçeneğin değeri.
      *
      * @param array<int, array<string, mixed>|null> $predictions Maç => kayıtlı tahmin
-     * @return array<int, list<array<string, mixed>>> Maç => oran takımları: bookmaker, code, is_manual, market, line, captured_at, margin, options
+     * @return array<int, list<array<string, mixed>>> Maç => oran takımları: bookmaker, code, is_manual, market, line, captured_at, margin, options.
+     *     Seçeneğin "market" değeri bağımsız piyasa olasılığıdır; güncel yabancı oran yoksa null, bu durumda safe_ev de yoktur
      */
     public function read(array $predictions): array
     {
@@ -185,9 +188,11 @@ final class OddsBook
         }
         unset($group);
         foreach ($groups as &$group) {
-            $same = array_filter($groups, static fn (array $g): bool => $g['market'] === $group['market'] && $g['line'] === $group['line'] && $g['fair'] !== []);
+            $oldest = gmdate('Y-m-d H:i:s', strtotime($group['captured_at'] . ' UTC') - self::REFERENCE_HOURS * 3600);
+            $same = array_filter($groups, static fn (array $g): bool => $g['market'] === $group['market'] && $g['line'] === $group['line'] && $g['fair'] !== [] && $g['captured_at'] >= $oldest);
             $reference = array_find(self::REFERENCES, static fn (string $code): bool => array_any($same, static fn (array $g): bool => $g['code'] === $code));
-            $market = $reference === null ? $group['fair'] : array_find($same, static fn (array $g): bool => $g['code'] === $reference)['fair'];
+            // Şirketin kendi oranı kendisini doğrulayamaz: yabancı oran yoksa piyasa olasılığı da yoktur.
+            $market = $reference === null ? [] : array_find($same, static fn (array $g): bool => $g['code'] === $reference)['fair'];
             $group['options'] = [];
             foreach (self::MARKETS[$group['market']] as $side) {
                 if (!isset($group['odds'][$side])) {

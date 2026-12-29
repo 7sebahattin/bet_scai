@@ -22,8 +22,12 @@ final class PaperService
     public const MAX_BET = 0.02;
     /** 24 saatte oynanan toplam, kasanın en çok bu kadarı */
     public const MAX_DAY = 0.10;
+    /** Kötü gidişi erken görmek için: son oranı bilinen bu kadar bahiste piyasanın belirgin gerisindeyse yöntem bırakılır. */
+    public const EARLY = 100;
     /** Karar için gereken sonuçlanmış bahis */
     public const ENOUGH = 300;
+    /** Tutarlar bunun katıdır, kuruşlu ya da küsuratlı bahis oynanmaz. */
+    public const STEP = 10;
     private const HOURS_AHEAD = 24;
     /** Bundan eski oranla oynanmaz. */
     private const FRESH_HOURS = 9;
@@ -64,7 +68,7 @@ final class PaperService
     /**
      * Şu anda oynanabilecek bahisler: maç başına değeri en yüksek seçenek.
      *
-     * @return array{bets: list<array<string, mixed>>, matches: int, priced: int} matches: 24 saat içinde başlayacak tahminli maç, priced: kaynağın taze oranı olan
+     * @return array{bets: list<array<string, mixed>>, matches: int, priced: int, alone: int} matches: 24 saat içinde başlayacak tahminli maç, priced: kaynağın taze oranı olan, alone: bunlardan karşılaştırılacak piyasa oranı olmayan
      */
     public function candidates(string $source): array
     {
@@ -72,10 +76,11 @@ final class PaperService
         $until = gmdate('Y-m-d H:i:s', time() + self::HOURS_AHEAD * 3600);
         $matches = array_filter((new PredictionService($this->db))->upcoming() + (new BasketballService($this->db))->upcoming(), static fn (array $m): bool => $m['kickoff_at'] !== null && $m['kickoff_at'] > $now && $m['kickoff_at'] <= $until);
         $bets = [];
-        $priced = 0;
+        $priced = $alone = 0;
         foreach ((new OddsBook($this->db))->read($matches) as $id => $groups) {
             $decision = Decision::make($groups, $matches[$id]['confidence'], $source, self::FRESH_HOURS);
             $priced += (int) ($decision['state'] !== 'none');
+            $alone += (int) ($decision['state'] === 'alone');
             if ($decision['state'] === 'play') {
                 $o = $decision['option'];
                 $probability = Value::blend($o['p'], $o['market'], $o['push']);
@@ -83,7 +88,7 @@ final class PaperService
             }
         }
         usort($bets, static fn (array $a, array $b): int => $b['value'] <=> $a['value'] ?: $a['match_id'] <=> $b['match_id']);
-        return ['bets' => $bets, 'matches' => count($matches), 'priced' => $priced];
+        return ['bets' => $bets, 'matches' => count($matches), 'priced' => $priced, 'alone' => $alone];
     }
 
     /** Biten bahisleri sonuçlandırır ve iki kasada uygun yeni bahisleri oynar. @return int Yeni bahis sayısı */
@@ -130,21 +135,28 @@ final class PaperService
         // Bekleyen bahisler dahil bütün kasa; pay buna göre hesaplanır, böylece aynı turdaki bahislerin sırası tutarı değiştirmez.
         $equity = $balance + (float) $account['waiting'];
         $today = (float) $this->db->value('SELECT COALESCE(SUM(stake), 0) FROM paper_bets WHERE paper_account_id = ? AND placed_at > ?', [$id, gmdate('Y-m-d H:i:s', time() - 86400)]);
-        $room = min($balance, self::MAX_DAY * $equity - $today);
+        $room = self::MAX_DAY * $equity - $today;
         $played = array_flip(array_map(intval(...), array_column($this->db->rows('SELECT match_id FROM paper_bets WHERE paper_account_id = ?', [$id]), 'match_id')));
         $count = 0;
         foreach ($this->candidates($source)['bets'] as $c) {
-            $stake = floor(100 * min($room, $equity * min(self::MAX_BET, self::FRACTION * $c['kelly']))) / 100;
-            if (isset($played[$c['match_id']]) || $stake < 0.01) {
+            $stake = self::stake(min($room, $equity * min(self::MAX_BET, self::FRACTION * $c['kelly'])), $balance);
+            if (isset($played[$c['match_id']]) || $stake <= 0) {
                 continue;
             }
             $this->db->run('INSERT INTO paper_bets (paper_account_id, match_id, market_selection_id, odds_snapshot_id, model_version_id, line_value, odds, model_probability, probability, kelly, stake, placed_at)
                 SELECT ?, o.match_id, o.market_selection_id, o.id, (SELECT p.model_version_id FROM predictions p WHERE p.match_id = o.match_id ORDER BY p.analysis_session_id DESC LIMIT 1), o.line_value, o.decimal_odds, ?, ?, ?, ?, ? FROM odds_snapshots o WHERE o.id = ?',
                 [$id, round($c['p'], 8), round($c['probability'], 8), round($c['kelly'], 8), self::amount($stake), utc_now(), $c['id']]);
             $room -= $stake;
+            $balance -= $stake;
             $count++;
         }
         return $count;
+    }
+
+    /** Oynanacak tutar: hep bir üst onluğa yuvarlanır (191 yerine 200). Sınırları bu yüzden 10 liradan az aşabilir, kasadaki parayı aşamaz. */
+    public static function stake(float $wanted, float $balance): float
+    {
+        return $wanted < 0.01 ? 0.0 : max(0.0, min(ceil(round($wanted, 2) / self::STEP), floor(round($balance, 2) / self::STEP)) * self::STEP);
     }
 
     /** @return list<array<string, mixed>> İki kasanın açık denemelerinde en son alınan bahisler, kaynağıyla */
@@ -227,11 +239,12 @@ final class PaperService
         return $report + ['verdict' => self::verdict($report)];
     }
 
-    /** @return string wait, good veya bad */
+    /** @return string stop (son orana üstünlük erkenden belirgin ekside), wait, good veya bad */
     private static function verdict(array $r): string
     {
         $clear = static fn (array $x): bool => $x['mean'] !== null && $x['error'] !== null && $x['mean'] - $x['error'] > 0;
         return match (true) {
+            $r['closing']['count'] >= self::EARLY && $r['closing']['error'] !== null && $r['closing']['mean'] + $r['closing']['error'] < 0 => 'stop',
             $r['count'] < self::ENOUGH => 'wait',
             $clear($r['flat']) && $clear($r['closing']) && $r['closing']['count'] >= self::ENOUGH / 2 => 'good',
             default => 'bad',

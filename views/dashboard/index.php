@@ -7,7 +7,7 @@ $currency = $bankroll['currency'] ?? 'TRY';
 $profitText = static fn (array $p): string => (int) $p['settled'] === 0 ? '-' : ((float) $p['profit'] > 0 ? '+' : '') . money($p['profit'], $currency);
 $profitClass = static fn (array $p): string => match ((float) $p['profit'] <=> 0.0) { 1 => 'gain', -1 => 'loss', default => '' };
 $with = static fn (string ...$states): array => array_values(array_filter($today, static fn (array $m): bool => in_array($m['decision']['state'], $states, true)));
-[$plays, $skips, $missing] = [$with('play'), $with('skip', 'weak'), count($with('none'))];
+[$plays, $skips, $alone, $missing] = [$with('play'), $with('skip', 'weak'), count($with('alone')), count($with('none'))];
 $list = static function (array $rows): void { foreach ($rows as $row): $decision = $row['decision']; ?>
     <article class="advice"><a class="pick-match" href="<?= isset($row['p_home']) ? '/futbol' : '/basketbol' ?>/mac?id=<?= (int) $row['id'] ?>"><strong><?= e($row['home']) ?> - <?= e($row['away']) ?></strong><span class="muted"><?= e(local_time($row['kickoff_at'], 'd.m H:i')) ?>, <?= e($row['league'] ?? 'NBA') ?></span></a><?php require __DIR__ . '/../analysis/decision.php'; ?></article>
 <?php endforeach; };
@@ -18,11 +18,13 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
         <p class="stage-value"><?= $plays !== [] ? count($plays) . ' bahis adayı' : ($skips !== [] ? 'Bugün oynama' : 'Şimdilik bekle') ?></p>
         <p><?php if ($plays !== []): ?>Önümüzdeki 24 saatte iddaa oranı yeterince yüksek olan maçlar aşağıda.
         <?php elseif ($skips !== []): ?>Önümüzdeki 24 saatte iddaa oranı olan <?= count($skips) ?> maça bakıldı, hiçbirinde oran yeterli değil.
+        <?php elseif ($alone > 0): ?>Önümüzdeki 24 saatte iddaa oranı olan <?= $alone ?> maç var ama karşılaştırılacak güncel yabancı oran yok. Bunun için <a href="/veri-kaynaklari#oranlar">ücretsiz oran anahtarı</a> gerekir.
         <?php elseif ($missing > 0): ?>Önümüzdeki 24 saatte <?= $missing ?> maç var ama iddaa oranları henüz gelmedi. Oranlar her gün <?= IddaaBulletin::timesText() ?> saatlerinde okunur.
         <?php else: ?>Önümüzdeki 24 saatte tahmini olan maç yok.<?php endif; ?></p>
     </div>
     <div class="balls" aria-hidden="true"><?= icon('futbol', 150) ?><?= icon('basketbol', 190) ?></div>
 </section>
+<?php if ($strong > 0): ?><div class="alert alert-info"><strong><?= $strong ?> seçenekte iddaa oranı, yabancı piyasaya göre bile yüksek.</strong> Nadir görülür, <a href="/gunluk-analiz?spor=deger">listeye bakın</a>.</div><?php endif; ?>
 <?php if ($plays !== []): ?>
 <section class="panel mb-4">
     <h2><?= icon('bahisler', 44) ?>Bahis adayları</h2>
@@ -38,7 +40,7 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
         <tbody><?php foreach ($taken as $b): $profit = $b['payout'] - $b['stake']; ?><tr>
             <td><a href="<?= $b['sport'] === 'football' ? '/futbol' : '/basketbol' ?>/mac?id=<?= (int) $b['match_id'] ?>"><?= e($b['home']) ?> - <?= e($b['away']) ?></a><small>Maç <?= e(local_time($b['kickoff_at'], 'd.m H:i')) ?></small></td>
             <td><strong><?= e(OddsBook::label($b['market'], $b['side'], (float) $b['line_value'], $b['home'], $b['away'])) ?></strong><small><?= e(local_time($b['placed_at'], 'd.m H:i')) ?> alındı</small></td>
-            <td data-label="Kasa"><?= Decision::SOURCES[$b['source']] ?></td><td data-label="Oran" class="num"><?= number($b['odds']) ?></td><td data-label="Tutar" class="num"><?= e(money($b['stake'])) ?></td>
+            <td data-label="Kasa"><?= Decision::SOURCES[$b['source']] ?></td><td data-label="Oran" class="num"><?= number($b['odds']) ?></td><td data-label="Tutar" class="num"><?= e(stake_text($b['stake'])) ?></td>
             <td data-label="Durum" class="num <?= $profit > 0 ? 'gain' : ($profit < 0 && $b['status'] === 'lost' ? 'loss' : '') ?>"><?= match ($b['status']) { 'pending' => 'Bekliyor', 'void' => 'İade', default => ($profit > 0 ? '+' : '') . e(money($profit)) } ?></td>
         </tr><?php endforeach; ?></tbody>
     </table></div><?php endif; ?>
@@ -50,6 +52,7 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
             <h2><?= icon('analiz', 44) ?>Oynamayın</h2>
             <?php if ($skips === []): ?><p class="muted">Oranı yetersiz bulunan maç yok.</p><?php else: $list(array_slice($skips, 0, 5)); if (count($skips) > 5): ?>
             <details class="more"><summary>Diğer <?= count($skips) - 5 ?> maçı göster</summary><?php $list(array_slice($skips, 5)); ?></details><?php endif; endif; ?>
+            <?php if ($alone > 0 && ($plays !== [] || $skips !== [])): ?><p class="muted mt-3 mb-0"><?= $alone ?> maçta karşılaştırılacak güncel yabancı oran yok, onlar için karar verilemiyor.</p><?php endif; ?>
             <?php if ($missing > 0 && ($plays !== [] || $skips !== [])): ?><p class="muted mt-3 mb-0"><?= $missing ?> maçın iddaa oranı henüz yok, onlar için karar verilemiyor.</p><?php endif; ?>
         </section>
     </div>

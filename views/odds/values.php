@@ -15,13 +15,34 @@ $table = static function (array $rows) use ($cells, $signed, $tone): void { ?>
             <td data-label="Oran" class="num"><strong><?= number($r['odds']) ?></strong><small><?= e($r['bookmaker']) ?></small></td>
             <td data-label="Gereken en az" class="num"><?= $r['needed'] === null ? '-' : number($r['needed']) ?></td>
             <td data-label="Yurt dışı" class="num"><?= $r['average'] === null ? '-' : number($r['average']) ?></td><td data-label="Modele göre" class="num">%<?= number($r['p'] * 100, 0) ?></td>
-            <td data-label="Değer" class="num <?= $tone($r['value']) ?>"><?= $signed($r['value']) ?><?php if ($r['value'] > 0.1): ?><small>Şüpheli yüksek</small><?php endif; ?></td>
+            <?php if ($r['alone']): ?><td data-label="Değer" class="num">-<small>Kıyas yok</small></td>
+            <?php else: ?><td data-label="Değer" class="num <?= $tone($r['value']) ?>"><?= $signed($r['value']) ?><?php if ($r['value'] > 0.1): ?><small>Şüpheli yüksek</small><?php endif; ?></td><?php endif; ?>
         </tr><?php endforeach; ?></tbody>
     </table></div>
 <?php };
 ?>
 <h1 class="page-title">Günlük Analiz</h1>
 <?php $path = '/gunluk-analiz'; $sport = 'deger'; require __DIR__ . '/../analysis/sports.php'; ?>
+<?php ob_start(); ?>
+<section class="panel mb-4">
+    <h2><?= icon('performans', 44) ?>iddaa oranı yurt dışından yüksek</h2>
+    <?php if ($above !== []): ?>
+    <p class="muted">Bu seçeneklerde iddaa, yabancı sitelerin ortalamasından yüksek oran veriyor. “Piyasaya göre” sütunu bizim modelimizi hiç kullanmaz: artıdaysa oran, yabancı sitelerin gördüğü ihtimale göre bile yüksektir. Nadir görülür; önce oranın sitede hâlâ aynı olduğuna, sakatlık ve kadro haberlerine bakın. Ekside olanı ve Karar sütununda “Oynanabilir” yazmayanı oynamayın.</p>
+    <div class="table-responsive"><table class="table value-table">
+        <thead><tr><th>Maç</th><th>Seçenek</th><th class="num">iddaa</th><th class="num">Yurt dışı</th><th class="num">Piyasaya göre</th><th class="num">Gereken en az</th><th>Karar</th></tr></thead>
+        <tbody><?php foreach ($above as $r): ?><tr>
+            <?php $cells($r); ?>
+            <td data-label="iddaa" class="num"><strong><?= number($r['odds']) ?></strong><small><?= e(local_time($r['captured_at'], 'd.m H:i')) ?></small></td>
+            <td data-label="Yurt dışı" class="num"><?= number($r['average']) ?></td>
+            <td data-label="Piyasaya göre" class="num <?= $tone($r['market_ev']) ?>"><strong><?= $signed($r['market_ev']) ?></strong></td>
+            <td data-label="Gereken en az" class="num"><?= $r['needed'] === null ? '-' : number($r['needed']) ?></td><td data-label="Karar"><?= $r['plays'] ? '<strong class="gain">Oynanabilir</strong>' : 'Oynama' ?></td>
+        </tr><?php endforeach; ?></tbody>
+    </table></div>
+    <?php elseif ($compared > 0): ?><p class="muted mb-0">Karşılaştırılan <?= $compared ?> seçeneğin hiçbirinde iddaa oranı yabancı sitelerin ortalamasını geçmiyor.</p>
+    <?php else: ?><p class="muted mb-0">Karşılaştırılacak oran yok. Bunun için aynı maçın hem iddaa hem piyasa oranı gerekir. iddaa günde birkaç kez kendiliğinden okunur, piyasa için <a href="/veri-kaynaklari#oranlar">ücretsiz oran anahtarı</a> gerekir. NBA'de handikap ve toplam yalnızca çizgi aynıysa karşılaştırılır.</p><?php endif; ?>
+</section>
+<?php $abroad = ob_get_clean(); $strong = array_any($above, static fn (array $r): bool => $r['market_ev'] > 0); ?>
+<?= $strong ? $abroad : '' ?>
 <section class="panel mb-4">
     <h2><?= icon('bahisler', 44) ?>Oynanabilir bahisler</h2>
     <?php $plays = array_filter($rows, static fn (array $r): bool => $r['plays']); $others = array_filter($rows, static fn (array $r): bool => !$r['plays']);
@@ -42,19 +63,4 @@ $table = static function (array $rows) use ($cells, $signed, $tone): void { ?>
     </form>
     </details>
 </section>
-<section class="panel mb-4">
-    <h2><?= icon('performans', 44) ?>iddaa oranı yurt dışından yüksek</h2>
-    <?php if ($above !== []): ?>
-    <p class="muted">Bu seçeneklerde iddaa, yabancı sitelerin ortalamasından yüksek oran veriyor. Yüksek olması tek başına yetmez: Karar sütununda “Oynanabilir” yazmıyorsa oynamayın.</p>
-    <div class="table-responsive"><table class="table value-table">
-        <thead><tr><th>Maç</th><th>Seçenek</th><th class="num">iddaa</th><th class="num">Yurt dışı</th><th class="num">Fark</th><th class="num">Gereken en az</th><th>Karar</th></tr></thead>
-        <tbody><?php foreach ($above as $r): ?><tr>
-            <?php $cells($r); ?>
-            <td data-label="iddaa" class="num"><strong><?= number($r['odds']) ?></strong><small><?= e(local_time($r['captured_at'], 'd.m H:i')) ?></small></td>
-            <td data-label="Yurt dışı" class="num"><?= number($r['average']) ?></td><td data-label="Fark" class="num"><?= $signed($r['odds'] / $r['average'] - 1) ?></td>
-            <td data-label="Gereken en az" class="num"><?= $r['needed'] === null ? '-' : number($r['needed']) ?></td><td data-label="Karar"><?= $r['plays'] ? '<strong class="gain">Oynanabilir</strong>' : 'Oynama' ?></td>
-        </tr><?php endforeach; ?></tbody>
-    </table></div>
-    <?php elseif ($compared > 0): ?><p class="muted mb-0">Karşılaştırılan <?= $compared ?> seçeneğin hiçbirinde iddaa oranı yabancı sitelerin ortalamasını geçmiyor.</p>
-    <?php else: ?><p class="muted mb-0">Karşılaştırılacak oran yok. Bunun için aynı maçın hem iddaa hem piyasa oranı gerekir. iddaa günde birkaç kez kendiliğinden okunur, piyasa için <a href="/veri-kaynaklari#oranlar">ücretsiz oran anahtarı</a> gerekir. NBA'de handikap ve toplam yalnızca çizgi aynıysa karşılaştırılır.</p><?php endif; ?>
-</section>
+<?= $strong ? '' : $abroad ?>
