@@ -13,6 +13,7 @@ Oynama kararı tek yerdedir: `Decision`. Ana sayfa, analiz, maç sayfası ve san
 - Olasılık p: model ile marjsız piyasa olasılığının ortalaması.
 - Tam Kelly: `(p x (oran - 1) - q) / ((oran - 1) x (p + q))`; q kaybetme olasılığı, iade hesaptan çıkar.
 - Tutar: tam Kelly'nin dörtte biri. Tek bahis kasanın en çok %2'si, 24 saatte toplam en çok %10'u.
+- Çıkan tutar hep bir üst onluğa yuvarlanır (191 yerine 200, 333 yerine 340); kuruşlu bahis oynanmaz. Sınırlar bu yüzden 10 liradan az aşılabilir, kasadaki para aşılmaz. En küçük bahis 10 lira olduğu için çok küçük kasada pay büyür. Kazanç oranla çarpıldığından kasa bakiyesi yine kuruşlu olabilir.
 - 24 saat içinde başlayan, oranı 9 saatten yeni maçlar. Maç başına tek bahis: iki değerden düşük olanı en yüksek seçenek. Verisi az olan (güveni düşük) maç oynanmaz.
 - Kasanın kaynağında oran yoksa maç oynanmaz.
 - Olasılıktaki piyasa payı ve son orana üstünlük Pinnacle ya da piyasa ortalamasından gelir. Karşılaştırılacak güncel yabancı oran yoksa oynanmaz ([Oranlar](ORAN_VE_KASA.md)). Bahis bir kez oynanır, sonradan değişmez.
@@ -21,7 +22,7 @@ Oynama kararı tek yerdedir: `Decision`. Ana sayfa, analiz, maç sayfası ve san
 
 Kurallar deneme sürerken değiştirilmemeli; sonuca bakıp ayar değiştirmek sonucu olduğundan iyi gösterir.
 
-29.12.2026'da kurallar değişti (yabancı oran şartı ve marjı ayıklama yöntemi). Eski ve yeni kuralla oynanan bahisler karışmasın diye, bu sürüm yayına girince iki kasa da baştan başlatılmalı; eski denemelerin kayıtları silinmez.
+29.12.2026'da kurallar değişti (yabancı oran şartı, marjı ayıklama yöntemi ve onluğa yuvarlanan tutar). Eski ve yeni kuralla oynanan bahisler karışmasın diye, bu sürüm yayına girince iki kasa da baştan başlatılmalı; eski denemelerin kayıtları silinmez.
 
 ## Karar
 

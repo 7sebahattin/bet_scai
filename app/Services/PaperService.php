@@ -26,6 +26,8 @@ final class PaperService
     public const EARLY = 100;
     /** Karar için gereken sonuçlanmış bahis */
     public const ENOUGH = 300;
+    /** Tutarlar bunun katıdır, kuruşlu ya da küsuratlı bahis oynanmaz. */
+    public const STEP = 10;
     private const HOURS_AHEAD = 24;
     /** Bundan eski oranla oynanmaz. */
     private const FRESH_HOURS = 9;
@@ -133,21 +135,28 @@ final class PaperService
         // Bekleyen bahisler dahil bütün kasa; pay buna göre hesaplanır, böylece aynı turdaki bahislerin sırası tutarı değiştirmez.
         $equity = $balance + (float) $account['waiting'];
         $today = (float) $this->db->value('SELECT COALESCE(SUM(stake), 0) FROM paper_bets WHERE paper_account_id = ? AND placed_at > ?', [$id, gmdate('Y-m-d H:i:s', time() - 86400)]);
-        $room = min($balance, self::MAX_DAY * $equity - $today);
+        $room = self::MAX_DAY * $equity - $today;
         $played = array_flip(array_map(intval(...), array_column($this->db->rows('SELECT match_id FROM paper_bets WHERE paper_account_id = ?', [$id]), 'match_id')));
         $count = 0;
         foreach ($this->candidates($source)['bets'] as $c) {
-            $stake = floor(round(100 * min($room, $equity * min(self::MAX_BET, self::FRACTION * $c['kelly'])), 6)) / 100;
-            if (isset($played[$c['match_id']]) || $stake < 0.01) {
+            $stake = self::stake(min($room, $equity * min(self::MAX_BET, self::FRACTION * $c['kelly'])), $balance);
+            if (isset($played[$c['match_id']]) || $stake <= 0) {
                 continue;
             }
             $this->db->run('INSERT INTO paper_bets (paper_account_id, match_id, market_selection_id, odds_snapshot_id, model_version_id, line_value, odds, model_probability, probability, kelly, stake, placed_at)
                 SELECT ?, o.match_id, o.market_selection_id, o.id, (SELECT p.model_version_id FROM predictions p WHERE p.match_id = o.match_id ORDER BY p.analysis_session_id DESC LIMIT 1), o.line_value, o.decimal_odds, ?, ?, ?, ?, ? FROM odds_snapshots o WHERE o.id = ?',
                 [$id, round($c['p'], 8), round($c['probability'], 8), round($c['kelly'], 8), self::amount($stake), utc_now(), $c['id']]);
             $room -= $stake;
+            $balance -= $stake;
             $count++;
         }
         return $count;
+    }
+
+    /** Oynanacak tutar: hep bir üst onluğa yuvarlanır (191 yerine 200). Sınırları bu yüzden 10 liradan az aşabilir, kasadaki parayı aşamaz. */
+    public static function stake(float $wanted, float $balance): float
+    {
+        return $wanted < 0.01 ? 0.0 : max(0.0, min(ceil(round($wanted, 2) / self::STEP), floor(round($balance, 2) / self::STEP)) * self::STEP);
     }
 
     /** @return list<array<string, mixed>> İki kasanın açık denemelerinde en son alınan bahisler, kaynağıyla */

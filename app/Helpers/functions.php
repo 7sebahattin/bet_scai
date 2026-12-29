@@ -53,6 +53,12 @@ function money(string|float $amount, string $currency = 'TRY'): string
     return number_format((float) $amount, 2, ',', '.') . ' ' . ($currency === 'TRY' ? '₺' : $currency);
 }
 
+/** Bahis tutarı: kuruş yoksa yazılmaz (200 ₺). Kuruşlu eski bahisler olduğu gibi görünür. */
+function stake_text(string|float $amount): string
+{
+    return str_replace(',00 ', ' ', money($amount));
+}
+
 function utc_now(): string
 {
     return gmdate('Y-m-d H:i:s');

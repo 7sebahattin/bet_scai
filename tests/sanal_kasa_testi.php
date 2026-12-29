@@ -20,6 +20,8 @@ $near = static fn (?float $a, float $b, float $e = 1e-6): bool => $a !== null &&
 // Kelly: p x b - q bölü b
 check($near(PaperService::kelly(0.55, 2.0), 0.10) && $near(PaperService::kelly(0.30, 5.0), 0.125), 'Kelly oranı');
 check($near(PaperService::kelly(0.50, 2.0, 0.10), 0.1 / 0.9) && $near(PaperService::kelly(0.45, 2.0, 0.10), 0.0), 'iadeli Kelly');
+check(array_map(static fn (float $v): float => PaperService::stake($v, 1000.0), [191.0, 333.0, 340.0, 200.0000001, 31.2, 0.5, 0.0, -5.0]) === [200.0, 340.0, 340.0, 200.0, 40.0, 10.0, 0.0, 0.0], 'tutar bir üst onluğa yuvarlanır');
+check(PaperService::stake(195.0, 197.5) === 190.0 && PaperService::stake(5.0, 9.99) === 0.0 && stake_text('200.00') === '200 ₺' && stake_text('31.20') === '31,20 ₺', 'tutar kasadaki parayı aşmaz, kuruşsuz yazılır');
 check(PaperService::kelly(0.45, 2.0) === 0.0 && PaperService::kelly(0.0, 50.0) === 0.0, 'değer yoksa oynanmaz');
 
 wipe($db);
@@ -72,14 +74,14 @@ $own = (int) $paper->account('iddaa')['id'];
 $bet = $db->row('SELECT * FROM paper_bets WHERE match_id = ?', [$m1]);
 // Marjsız piyasa 0,465456; ortalama 0,532728; değer 0,118729; Kelly 0,107936; dörtte biri %2,7, sınır %2
 check($near((float) $bet['probability'], 0.532728, 2e-6) && $near((float) $bet['kelly'], 0.107936, 2e-6) && $bet['stake'] === '200.00' && $bet['odds'] === '2.100', 'tek bahis sınırı');
-// Ortalama 0,482728; Kelly 0,012481; dörtte biri x 10.000 = 31,20
-check($db->value('SELECT stake FROM paper_bets WHERE match_id = ?', [$m2]) === '31.20', 'çeyrek Kelly tutarı');
+// Ortalama 0,482728; Kelly 0,012481; dörtte biri x 10.000 = 31,20; üst onluk 40
+check($db->value('SELECT stake FROM paper_bets WHERE match_id = ?', [$m2]) === '40.00', 'çeyrek Kelly tutarı');
 
-// 24 saatlik toplam %10: 1000 - 231,20 = 768,80
+// 24 saatlik toplam %10: 1000 - 240 = 760
 foreach ([5, 6, 7, 8, 9] as $pair) {
     $prepare($import($pair, 4 + $pair), 0.60);
 }
-check($paper->run() === 4 && $near((float) $db->value('SELECT SUM(stake) FROM paper_bets WHERE paper_account_id = ?', [$own]), 1000.0) && $db->value('SELECT MIN(stake) FROM paper_bets WHERE paper_account_id = ? AND match_id > ?', [$own, $stale]) === '168.80', 'günlük sınır');
+check($paper->run() === 4 && $near((float) $db->value('SELECT SUM(stake) FROM paper_bets WHERE paper_account_id = ?', [$own]), 1000.0) && $db->value('SELECT MIN(stake) FROM paper_bets WHERE paper_account_id = ? AND match_id > ?', [$own, $stale]) === '160.00', 'günlük sınır');
 $account = $paper->account('iddaa');
 check((float) $account['balance'] === 9000.0 && (float) $account['waiting'] === 1000.0, 'bekleyen bahisler kasadan ayrılır');
 
@@ -90,7 +92,7 @@ $db->run("UPDATE matches SET status = 'postponed' WHERE id = ?", [$m2]);
 $paper->settle();
 $report = $paper->report($paper->account('iddaa'));
 check($report['count'] === 1 && $report['won'] === 1 && $near($report['flat']['mean'], 1.1) && $near($report['closing']['mean'], 0.05) && end($report['points'])[1] === 10220.0, 'kazanan bahis ve son orana üstünlük');
-check($db->row('SELECT status, payout FROM paper_bets WHERE match_id = ?', [$m2]) === ['status' => 'void', 'payout' => '31.20'], 'ertelenen maç iade');
+check($db->row('SELECT status, payout FROM paper_bets WHERE match_id = ?', [$m2]) === ['status' => 'void', 'payout' => '40.00'], 'ertelenen maç iade');
 $db->run('UPDATE matches SET home_score = 0, home_score_regular = 0, fetched_at = ? WHERE id = ?', [gmdate('Y-m-d H:i:s', time() + 60), $m1]);
 $paper->settle();
 $report = $paper->report($paper->account('iddaa'));

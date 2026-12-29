@@ -40,7 +40,7 @@ $list = static function (array $rows): void { foreach ($rows as $row): $decision
         <tbody><?php foreach ($taken as $b): $profit = $b['payout'] - $b['stake']; ?><tr>
             <td><a href="<?= $b['sport'] === 'football' ? '/futbol' : '/basketbol' ?>/mac?id=<?= (int) $b['match_id'] ?>"><?= e($b['home']) ?> - <?= e($b['away']) ?></a><small>Maç <?= e(local_time($b['kickoff_at'], 'd.m H:i')) ?></small></td>
             <td><strong><?= e(OddsBook::label($b['market'], $b['side'], (float) $b['line_value'], $b['home'], $b['away'])) ?></strong><small><?= e(local_time($b['placed_at'], 'd.m H:i')) ?> alındı</small></td>
-            <td data-label="Kasa"><?= Decision::SOURCES[$b['source']] ?></td><td data-label="Oran" class="num"><?= number($b['odds']) ?></td><td data-label="Tutar" class="num"><?= e(money($b['stake'])) ?></td>
+            <td data-label="Kasa"><?= Decision::SOURCES[$b['source']] ?></td><td data-label="Oran" class="num"><?= number($b['odds']) ?></td><td data-label="Tutar" class="num"><?= e(stake_text($b['stake'])) ?></td>
             <td data-label="Durum" class="num <?= $profit > 0 ? 'gain' : ($profit < 0 && $b['status'] === 'lost' ? 'loss' : '') ?>"><?= match ($b['status']) { 'pending' => 'Bekliyor', 'void' => 'İade', default => ($profit > 0 ? '+' : '') . e(money($profit)) } ?></td>
         </tr><?php endforeach; ?></tbody>
     </table></div><?php endif; ?>

@@ -28,7 +28,7 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
             <td><?= e(OddsBook::label($b['market'], $b['side'], (float) $b['line_value'], $b['home'], $b['away'])) ?><small><?= e(local_time($b['placed_at'], 'd.m H:i')) ?> alındı</small></td>
             <td data-label="Oran" class="num"><strong><?= number($b['odds']) ?></strong></td>
             <td data-label="Olasılık" class="num">%<?= number($b['probability'] * 100, 0) ?><small>model %<?= number($b['model_probability'] * 100, 0) ?></small></td>
-            <td data-label="Tutar" class="num"><?= e(money($b['stake'])) ?></td>
+            <td data-label="Tutar" class="num"><?= e(stake_text($b['stake'])) ?></td>
             <?php if ($settled): ?><td data-label="Sonuç" class="num <?= $profit > 0 ? 'gain' : ($profit < 0 ? 'loss' : '') ?>"><?= $b['status'] === 'void' ? 'İade' : ($profit > 0 ? '+' : '') . e(money($profit)) ?></td>
             <?php else: ?><td data-label="Kazanırsa" class="num">+<?= e(money($b['stake'] * ($b['odds'] - 1))) ?></td><?php endif; ?>
         </tr><?php endforeach; ?></tbody>
@@ -80,7 +80,7 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
             <li><?= $source === 'iddaa' ? "Oran: iddaa'nın standart oranı. Maç sayfasına kendi oranınızı yazarsanız o kullanılır." : 'Oran: yabancı sitelerin ortalaması. Bu kasa yalnızca kıyas içindir: iddaa kasası kaybederken bu kazanırsa sorun büyük olasılıkla modelde değil, iddaa oranlarının düşüklüğündedir.' ?></li>
             <li>Oran hem modele hem model ile piyasanın ortasına göre yeterliyse oynar.</li>
             <li>Karşılaştırılacak güncel yabancı oran yoksa oynamaz.</li>
-            <li>Tutar: Kelly'nin dörtte biri. Tek bahis kasanın en çok <?= $share(PaperService::MAX_BET) ?>'si, 24 saatte toplam en çok <?= $share(PaperService::MAX_DAY) ?>'u.</li>
+            <li>Tutar: Kelly'nin dörtte biri. Tek bahis kasanın en çok <?= $share(PaperService::MAX_BET) ?>'si, 24 saatte toplam en çok <?= $share(PaperService::MAX_DAY) ?>'u. Çıkan tutar hep bir üst onluğa yuvarlanır: 191 yerine 200, 333 yerine 340.</li>
             <li>24 saat içinde başlayan her maçtan en çok bir bahis oynar.</li>
             <li>Gerçek para kullanmaz, bahis sitesine bağlanmaz.</li>
         </ul>
