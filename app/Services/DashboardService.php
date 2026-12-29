@@ -32,6 +32,7 @@ final class DashboardService
             'taken' => (new PaperService($db))->latest(8),
             'iddaaRead' => $db->value('SELECT imported_at FROM data_files WHERE file_key = ?', [IddaaBulletin::KEY]) ?: null,
             'today' => (new ValueService($db))->today(),
+            'strong' => (new ValueService($db))->strong(),
             'paper' => array_map(static fn (string $source): array => (new PaperService($db))->account($source), array_combine(array_keys(Decision::SOURCES), array_keys(Decision::SOURCES))),
             'analysesToday' => (int) $db->value('SELECT COUNT(*) FROM analysis_sessions WHERE started_at >= ? AND started_at < ? AND filters NOT LIKE \'%"otomatik"%\'', $day),
             'predictionCount' => (int) $db->value('SELECT COUNT(DISTINCT match_id) FROM predictions'),

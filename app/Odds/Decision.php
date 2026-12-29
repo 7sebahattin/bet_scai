@@ -19,7 +19,7 @@ final class Decision
         return $confidence !== 'low' && (self::value($option) ?? 0) > 0;
     }
 
-    /** İki hesabın düşük olanı: 1 birimlik bahsin ortalama getirisi. Model ya da piyasa olasılığı yoksa null. */
+    /** İki hesabın düşük olanı: 1 birimlik bahsin ortalama getirisi. Model ya da bağımsız piyasa olasılığı yoksa null. */
     public static function value(array $option): ?float
     {
         return $option['ev'] === null || $option['safe_ev'] === null ? null : min($option['ev'], $option['safe_ev']);
@@ -53,21 +53,23 @@ final class Decision
 
     /**
      * @param list<array<string, mixed>> $groups OddsBook::read çıktısından bir maç
-     * @return array{state: string, source: string, option: ?array<string, mixed>} state: play (oynanabilir), skip (oran yetersiz), weak (verisi az), none (oran ya da tahmin yok).
+     * @return array{state: string, source: string, option: ?array<string, mixed>} state: play (oynanabilir), skip (oran yetersiz), weak (verisi az), alone (oran var, karşılaştırılacak güncel yabancı oran yok), none (oran ya da tahmin yok).
      *     option: oynanacak seçenek; oynanmıyorsa sınıra en yakın olan
      */
     public static function make(array $groups, string $confidence, string $source, ?int $freshHours = null): array
     {
         $best = null;
+        $priced = false;
         foreach (self::groups($groups, $source, gmdate('Y-m-d H:i:s', time() - ($freshHours ?? self::FRESH_HOURS) * 3600)) as $group) {
             foreach ($group['options'] as $side => $o) {
+                $priced = $priced || $o['ev'] !== null;
                 $value = self::value($o);
                 if ($value !== null && ($best === null || $value > $best['value'])) {
                     $best = $o + ['value' => $value, 'needed' => self::needed($o), 'side' => $side, 'market_code' => $group['market'], 'is_manual' => $group['is_manual'], 'captured_at' => $group['captured_at']];
                 }
             }
         }
-        $state = match (true) { $best === null => 'none', $confidence === 'low' => 'weak', $best['value'] > 0 => 'play', default => 'skip' };
+        $state = match (true) { !$priced => 'none', $confidence === 'low' => 'weak', $best === null => 'alone', $best['value'] > 0 => 'play', default => 'skip' };
         return ['state' => $state, 'source' => $source, 'option' => $best];
     }
 }

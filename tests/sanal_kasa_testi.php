@@ -43,6 +43,9 @@ $prepare = static function (int $match, float $home, string $confidence = 'mediu
     $rest = (1 - $home) / 2;
     $store->save($session, (int) $version['id'], $match, [['1X2:HOME', 0.0, $home], ['1X2:DRAW', 0.0, $rest], ['1X2:AWAY', 0.0, $rest], ['TOTAL:OVER', 2.5, 0.5], ['TOTAL:UNDER', 2.5, 0.5]], $confidence, 0, '{}', '{}');
     $book->save($match, $bookmaker, '1X2', 0, ['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.7], $bookmaker === 'iddaa' ? 'iddaa' : 'odds_api');
+    if ($bookmaker === 'iddaa') {
+        $book->save($match, 'pinnacle', '1X2', 0, ['HOME' => 2.1, 'DRAW' => 3.5, 'AWAY' => 3.7], 'odds_api'); // Kıyas oranı
+    }
 };
 $paper = new PaperService($db);
 check((float) $paper->account('iddaa')['balance'] === 10000.0 && $paper->run() === 0 && $paper->report($paper->account('iddaa'))['verdict'] === 'wait', 'kasa hazır, maç yokken oynamaz');
@@ -67,27 +70,27 @@ check(array_keys($played[$m1]) === ['iddaa'] && array_keys($played[$foreign]) ==
 check(array_column($paper->latest(2), 'match_id') !== [] && count($paper->latest(2)) === 2 && array_count_values(array_column($paper->latest(9), 'source')) === ['piyasa' => 1, 'iddaa' => 2], 'son alınan bahisler');
 $own = (int) $paper->account('iddaa')['id'];
 $bet = $db->row('SELECT * FROM paper_bets WHERE match_id = ?', [$m1]);
-// Marjsız piyasa 0,461347; ortalama 0,530673; değer 0,114414; Kelly 0,104013; dörtte biri %2,6, sınır %2
-check($near((float) $bet['probability'], 0.530673, 2e-6) && $near((float) $bet['kelly'], 0.104013, 2e-6) && $bet['stake'] === '200.00' && $bet['odds'] === '2.100', 'tek bahis sınırı');
-// Ortalama 0,480673; Kelly 0,008558; dörtte biri x 10.000 = 21,39
-check($db->value('SELECT stake FROM paper_bets WHERE match_id = ?', [$m2]) === '21.39', 'çeyrek Kelly tutarı');
+// Marjsız piyasa 0,465456; ortalama 0,532728; değer 0,118729; Kelly 0,107936; dörtte biri %2,7, sınır %2
+check($near((float) $bet['probability'], 0.532728, 2e-6) && $near((float) $bet['kelly'], 0.107936, 2e-6) && $bet['stake'] === '200.00' && $bet['odds'] === '2.100', 'tek bahis sınırı');
+// Ortalama 0,482728; Kelly 0,012481; dörtte biri x 10.000 = 31,20
+check($db->value('SELECT stake FROM paper_bets WHERE match_id = ?', [$m2]) === '31.20', 'çeyrek Kelly tutarı');
 
-// 24 saatlik toplam %10: 1000 - 221,39 = 778,61
+// 24 saatlik toplam %10: 1000 - 231,20 = 768,80
 foreach ([5, 6, 7, 8, 9] as $pair) {
     $prepare($import($pair, 4 + $pair), 0.60);
 }
-check($paper->run() === 4 && $near((float) $db->value('SELECT SUM(stake) FROM paper_bets WHERE paper_account_id = ?', [$own]), 1000.0) && $db->value('SELECT MIN(stake) FROM paper_bets WHERE paper_account_id = ? AND match_id > ?', [$own, $stale]) === '178.61', 'günlük sınır');
+check($paper->run() === 4 && $near((float) $db->value('SELECT SUM(stake) FROM paper_bets WHERE paper_account_id = ?', [$own]), 1000.0) && $db->value('SELECT MIN(stake) FROM paper_bets WHERE paper_account_id = ? AND match_id > ?', [$own, $stale]) === '168.80', 'günlük sınır');
 $account = $paper->account('iddaa');
 check((float) $account['balance'] === 9000.0 && (float) $account['waiting'] === 1000.0, 'bekleyen bahisler kasadan ayrılır');
 
 // Sonuç, son oran, erteleme ve düzelen skor
-$book->save($m1, 'AVG', '1X2', 0, ['HOME' => 2.0, 'DRAW' => 4.0, 'AWAY' => 4.0], 'odds_api');
+$book->save($m1, 'pinnacle', '1X2', 0, ['HOME' => 2.0, 'DRAW' => 4.0, 'AWAY' => 4.0], 'odds_api');
 $import(0, 5, 2, 0);
 $db->run("UPDATE matches SET status = 'postponed' WHERE id = ?", [$m2]);
 $paper->settle();
 $report = $paper->report($paper->account('iddaa'));
 check($report['count'] === 1 && $report['won'] === 1 && $near($report['flat']['mean'], 1.1) && $near($report['closing']['mean'], 0.05) && end($report['points'])[1] === 10220.0, 'kazanan bahis ve son orana üstünlük');
-check($db->row('SELECT status, payout FROM paper_bets WHERE match_id = ?', [$m2]) === ['status' => 'void', 'payout' => '21.39'], 'ertelenen maç iade');
+check($db->row('SELECT status, payout FROM paper_bets WHERE match_id = ?', [$m2]) === ['status' => 'void', 'payout' => '31.20'], 'ertelenen maç iade');
 $db->run('UPDATE matches SET home_score = 0, home_score_regular = 0, fetched_at = ? WHERE id = ?', [gmdate('Y-m-d H:i:s', time() + 60), $m1]);
 $paper->settle();
 $report = $paper->report($paper->account('iddaa'));
@@ -99,6 +102,11 @@ check($paper->restart('iddaa', 50.0) !== null && $paper->restart('iddaa', null) 
 $paper->pause('iddaa', true);
 check($paper->run() === 0 && (int) $paper->account('iddaa')['attempt'] === 2 && (float) $paper->account('iddaa')['balance'] === 500.0, 'durdurulan kasa oynamaz');
 $paper->pause('iddaa', false);
+$foreignOdds = "bookmaker_id IN (SELECT id FROM bookmakers WHERE code IN ('pinnacle', 'AVG'))";
+$db->run("UPDATE odds_snapshots SET captured_at = captured_at - INTERVAL 13 HOUR WHERE $foreignOdds");
+$blind = $paper->candidates('iddaa');
+check($blind['bets'] === [] && $blind['priced'] > 0 && $blind['alone'] >= $blind['priced'] - 1 && $paper->run() === 0, 'karşılaştırılacak yabancı oran yoksa oynanmaz');
+$db->run("UPDATE odds_snapshots SET captured_at = captured_at + INTERVAL 13 HOUR WHERE $foreignOdds");
 BackupService::$directory = sys_get_temp_dir() . '/yedek' . bin2hex(random_bytes(4));
 Automation::process($db);
 check((int) $db->value('SELECT COUNT(*) FROM paper_bets b WHERE b.paper_account_id = ?', [$paper->account('iddaa')['id']]) === 5, 'otomatik çalışma oynar');
@@ -115,8 +123,13 @@ check(Decision::make([$groups(1.5, 0.6, 0.5)], 'medium', 'iddaa')['option']['nee
 check($state([$groups(2.0, 0.6, 0.5, at: gmdate('Y-m-d H:i:s', time() - 27 * 3600))]) === 'none' && $state([$groups(2.0, 0.6, 0.5, code: 'AVG')]) === 'none' && $state([$groups(2.0, 0.6, 0.5, code: 'AVG')], 'medium', 'piyasa') === 'play', 'eski oran ve başka kaynak karara girmez');
 check($state([$groups(1.5, 0.6, 0.5, true, 'manual'), $groups(2.0, 0.6, 0.5)]) === 'skip', 'elle yazılan oran iddaa oranının yerine geçer');
 
+$alone = $groups(2.0, 0.6, 0.5);
+$alone['options']['HOME'] = ['market' => null, 'safe_ev' => null] + $alone['options']['HOME'];
+check([$state([$alone]), $state([$alone], 'low'), $state([$alone, ['market' => 'TOTAL'] + $groups(2.0, 0.6, 0.5)])] === ['alone', 'weak', 'play'] && Decision::make([$alone], 'medium', 'iddaa')['option'] === null, 'kıyas oranı olmayan seçenek oynanmaz');
+
 // Karar: yalnızca iki işaret de belirgin artıdaysa olumlu
 $verdict = static fn (int $count, float $flat, float $closing, int $priced = 300): string => (new ReflectionMethod(PaperService::class, 'verdict'))->invoke(null, ['count' => $count, 'flat' => ['mean' => $flat, 'error' => 0.05], 'closing' => ['count' => $priced, 'mean' => $closing, 'error' => 0.01]]);
 check([$verdict(299, 0.2, 0.05), $verdict(300, 0.2, 0.05), $verdict(300, 0.04, 0.05), $verdict(300, 0.2, 0.0), $verdict(300, 0.2, 0.05, 100)] === ['wait', 'good', 'bad', 'bad', 'bad'], 'karar kuralı');
+check([$verdict(120, 0.2, -0.02, 100), $verdict(120, 0.2, -0.02, 99), $verdict(120, 0.2, -0.005, 100), $verdict(400, 0.2, -0.02)] === ['stop', 'wait', 'wait', 'stop'], 'son orana göre belirgin gerideyse erken durur');
 wipe($db);
 echo "Tüm sanal kasa testleri geçti.\n";

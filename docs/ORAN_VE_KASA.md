@@ -10,7 +10,7 @@
   - Adlar Türkçe olduğu için, aynı ligde ve en çok 3 saat farkla başlayan tek maçta bir takımın adının tutması yeter. Bu maçlar işlem mesajında yazar.
   - 27.12.2026 bülteninde marj ortalaması standart oranda yaklaşık %25, Kral Oran'da %22 idi.
   - Değer listesi, tahmine yazılan oran ve sanal kasa: elle girilen oran, yoksa iddaa. Piyasa ortalaması yalnızca kıyastır. (28.12.2026'dan önceki tahminlerde piyasa ortalaması yazılı olabilir.)
-  - "iddaa piyasanın üstünde" listesi: aynı seçenek ve çizgide iddaa oranı piyasa ortalamasından yüksekse; iki oran da en çok 24 saatlik. Piyasaya göre değer = iddaa oranı x marjsız piyasa olasılığı - 1.
+  - "iddaa piyasanın üstünde" listesi: aynı seçenek ve çizgide iddaa oranı piyasa ortalamasından yüksekse; iki oran da en çok 24 saatlik. Piyasaya göre değer = iddaa oranı x marjsız piyasa olasılığı - 1; modeli kullanmaz. Artıda olan varsa liste sayfanın başına geçer ve ana sayfada haber verilir. Sanal kasa bu listeye göre oynamaz.
   - Kapatmak için: `UPDATE data_sources SET is_active = 0 WHERE code = 'iddaa'`.
 - **The Odds API** (isteğe bağlı, ücretsiz plan ayda 500 kredi): Pinnacle, 1xBet (`onexbet`) ve piyasa ortalaması saklanır, öteki şirketler tek tek saklanmaz. 1xBet yalnızca kıyastır, ek kredi harcamaz; ortalamanın da içindedir. Borsalar ve en az üç şirketin vermediği çizgiler ortalamaya girmez.
 - Maçına 24 saatten az kalan lig sorulur, 8 saatte bir yenilenir. Futbol 2, NBA 3 kredi harcar. Kalan kredi ayın kalan günlerine bölünür; günlük pay dolunca o gün istek gitmez. Ücretli plana geçiş yoktur. Bu kota yüzünden yabancı oranlar sürekli izlenip iddaa okuması onlara bağlanamaz: yalnız NBA'nin saatlik takibi ayda yaklaşık 2.160 kredi ister.
@@ -23,7 +23,8 @@
 ## Hesaplar (`app/Odds/Value.php`)
 
 - Marj = aynı şirketin aynı marketteki 1/oran toplamı - 1. Marketin bütün oranları yoksa hesaplanmaz.
-- Piyasa olasılığı = (1/oran) / toplam. Önce Pinnacle, yoksa piyasa ortalaması, yoksa girilen oranın kendisi; çizgi aynı olmalı.
+- Piyasa olasılığı = (1/oran)^k; k, marketteki olasılıkların toplamını 1 yapan sayıdır (üs yöntemi). Şirketler düşük ihtimalli seçeneğe daha çok marj koyduğu için, marjı eşit oranda bölmek o seçenekleri olduğundan değerli gösterirdi. 29.12.2026'dan önce sonuçlanan tahminlerin piyasa ölçüleri eski, orantılı yöntemledir ve yeniden hesaplanmaz.
+- Piyasa olasılığı önce Pinnacle'dan, yoksa piyasa ortalamasından gelir; çizgi aynı olmalı ve yabancı oran, karşılaştırılan orandan en çok 12 saat eski olmalı. İkisi de yoksa piyasa olasılığı yoktur ve bahis önerilmez ("Kıyas yok"): bir şirketin oranı kendisini doğrulayamaz. Yani öneri için The Odds API anahtarı gerekir.
 - Değer (EV) = olasılık x oran + iade olasılığı - 1.
 - Temkinli değer, model ile piyasa olasılığının ortalamasını kullanır. Futbol sınavında piyasa modelden isabetliydi.
 - Tahmin kaydına, tahminden sonra bilinen ilk iddaa ya da elle yazılan oran yazılır ve değişmez.

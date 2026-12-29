@@ -23,7 +23,7 @@ final class ValueService
      *
      * @param array{spor: string, en_az: ?float, en_cok: ?float, olasilik: int, deger: int} $filters
      * @return array{rows: list<array<string, mixed>>, above: list<array<string, mixed>>, compared: int, matches: int, priced: int}
-     *     rows: süzgece uyanlar, değeri yüksekten düşüğe. above: iddaa oranı piyasa ortalamasının üstünde olanlar, yalnızca spor süzgeciyle. compared: piyasayla karşılaştırılabilen seçenek sayısı
+     *     rows: süzgece uyanlar, değeri yüksekten düşüğe; karşılaştırılacak piyasa oranı olmayanlar (alone) sonda. above: iddaa oranı piyasa ortalamasının üstünde olanlar, piyasaya göre değeri (market_ev) yüksekten düşüğe, yalnızca spor süzgeciyle. compared: piyasayla karşılaştırılabilen seçenek sayısı
      */
     public function find(array $filters): array
     {
@@ -43,13 +43,13 @@ final class ValueService
                 $covered = !in_array($group, $playable, true);
                 $average = array_find($groups, static fn (array $g): bool => $g['code'] === 'AVG' && $g['market'] === $group['market'] && $g['line'] === $group['line']);
                 foreach ($group['options'] as $side => $o) {
-                    $row = $o + ['value' => Decision::value($o) ?? $o['ev'], 'needed' => Decision::needed($o), 'plays' => Decision::plays($o, $m['confidence']), 'average' => $average['options'][$side]['odds'] ?? null, 'side' => $side, 'match_id' => $id, 'football' => isset($m['p_home']), 'home' => $m['home'], 'away' => $m['away'], 'kickoff_at' => $m['kickoff_at'], 'match_date' => $m['match_date'],
+                    $row = $o + ['value' => Decision::value($o) ?? $o['ev'], 'needed' => Decision::needed($o), 'plays' => Decision::plays($o, $m['confidence']), 'alone' => $o['market'] === null, 'average' => $average['options'][$side]['odds'] ?? null, 'side' => $side, 'match_id' => $id, 'football' => isset($m['p_home']), 'home' => $m['home'], 'away' => $m['away'], 'kickoff_at' => $m['kickoff_at'], 'match_date' => $m['match_date'],
                         'league' => $m['league'] ?? 'NBA', 'market_code' => $group['market'], 'bookmaker' => $group['bookmaker'], 'is_manual' => $group['is_manual'], 'captured_at' => $group['captured_at'], 'confidence' => $m['confidence']];
                     if ($iddaa && $row['average'] !== null && min($group['captured_at'], $average['captured_at']) >= $fresh) {
                         $compared++;
                         if ($o['odds'] > $row['average']) {
                             // Ortalamanın üstü tek başına kazanç değildir; marjsız piyasa olasılığına göre de bakılır.
-                            $above[] = $row + ['market_ev' => $o['odds'] * $o['market'] - 1];
+                            $above[] = $row + ['market_ev' => $o['odds'] * ($o['market'] ?? $average['options'][$side]['fair']) - 1];
                         }
                     }
                     if (!$covered && $o['p'] !== null && $o['odds'] >= ($filters['en_az'] ?? 0) && $o['odds'] <= ($filters['en_cok'] ?? INF) && 100 * $o['p'] >= $filters['olasilik'] && 100 * $row['value'] >= $filters['deger']) {
@@ -58,9 +58,16 @@ final class ValueService
                 }
             }
         }
-        usort($rows, static fn (array $a, array $b): int => $b['value'] <=> $a['value']);
+        usort($rows, static fn (array $a, array $b): int => $a['alone'] <=> $b['alone'] ?: $b['value'] <=> $a['value']); // Kıyası olmayan sonda
         usort($above, static fn (array $a, array $b): int => $b['market_ev'] <=> $a['market_ev']);
         return ['rows' => $rows, 'above' => $above, 'compared' => $compared, 'matches' => count($predictions), 'priced' => count($priced)];
+    }
+
+    /** Bizim modele bakmadan, yalnızca yabancı piyasaya göre artıda olan iddaa oranı sayısı. */
+    public function strong(): int
+    {
+        $above = $this->find(['spor' => '', 'en_az' => null, 'en_cok' => null, 'olasilik' => 0, 'deger' => 0])['above'];
+        return count(array_filter($above, static fn (array $r): bool => $r['market_ev'] > 0));
     }
 
     /**

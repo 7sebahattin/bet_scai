@@ -14,6 +14,7 @@ $why = static function (array $box, string $code): string {
         (bool) $box['account']['is_paused'] => 'Durduruldu, yeni bahis oynamıyor.',
         $now['matches'] === 0 => 'Önümüzdeki 24 saatte tahmini olan maç yok.',
         $now['priced'] === 0 => "Önümüzdeki 24 saatte {$now['matches']} maç var ama hiçbirinin güncel $kind yok.",
+        $now['alone'] === $now['priced'] => "Bugün bahis yok: güncel $kind olan {$now['priced']} maçta karşılaştırılacak yabancı oran yok. Bunun için Veri Kaynakları sayfasındaki ücretsiz oran anahtarı gerekir.",
         $now['bets'] === [] => "Bugün bahis yok: güncel $kind olan {$now['priced']} maçın hiçbirinde oynanacak kadar iyi oran yok.",
         default => "Güncel $kind olan {$now['priced']} maçın " . count($now['bets']) . ' tanesinde oran yeterince yüksek.',
     };
@@ -48,7 +49,8 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
 <?php endforeach; ?>
 </nav>
 <h2 class="section-title"><?= $names[$source] ?></h2>
-<?php if ($report['verdict'] === 'wait'): ?><div class="alert alert-warning"><strong>Karar için erken.</strong> Bu kasada <?= $report['count'] ?> / <?= PaperService::ENOUGH ?> bahis sonuçlandı. O zamana kadar kazanç da kayıp da büyük ölçüde şanstır, gerçek para yatırmayın.</div>
+<?php if ($report['verdict'] === 'stop'): ?><div class="alert alert-danger"><strong>Bu yöntemi bırakın.</strong> Son oranı bilinen <?= $report['closing']['count'] ?> bahiste sistem, piyasanın son görüşünden belirgin biçimde kötü orana oynadı. Kasa şu an artıda olsa bile bu, büyük olasılıkla şanstır. Gerçek para yatırmayın.</div>
+<?php elseif ($report['verdict'] === 'wait'): ?><div class="alert alert-warning"><strong>Karar için erken.</strong> Bu kasada <?= $report['count'] ?> / <?= PaperService::ENOUGH ?> bahis sonuçlandı. O zamana kadar kazanç da kayıp da büyük ölçüde şanstır, gerçek para yatırmayın.</div>
 <?php elseif ($report['verdict'] === 'good'): ?><div class="alert alert-success">İki işaret de belirgin biçimde artıda: getiri ve son orana üstünlük. Yine de gelecekte kazanacağının garantisi değildir.</div>
 <?php else: ?><div class="alert alert-danger">Yeterli bahis birikti ama sistemin piyasayı yendiği görülmüyor. Bu yöntemle gerçek para yatırmayın.</div><?php endif; ?>
 <dl class="score mt-0 money">
@@ -69,7 +71,7 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
         <?php if ($report['count'] > 0): ?><dl class="pairs mt-3 mb-0">
             <div><dt>Tutan bahis<br><small>Sistemin beklentisi <?= number($report['expected'], 1) ?></small></dt><dd><?= $report['won'] ?> / <?= $report['count'] ?></dd></div>
             <div><dt>Bahis başına getiri<br><small>Hepsine eşit tutar yatırılsaydı</small></dt><dd><?= $range($report['flat']) ?></dd></div>
-            <div><dt>Son orana üstünlük<br><small>Artıysa bahisler, piyasanın son görüşünden iyi orana oynanmış demektir</small></dt><dd><?= $report['closing']['count'] === 0 ? '-' : $range($report['closing']) ?></dd></div>
+            <div><dt>Son orana üstünlük<br><small>Artıysa bahisler, piyasanın son görüşünden iyi orana oynanmış demektir. Son oranı bilinen bahis: <?= $report['closing']['count'] ?></small></dt><dd><?= $report['closing']['count'] === 0 ? '-' : $range($report['closing']) ?></dd></div>
         </dl><?php endif; ?>
     </section></div>
     <div class="col-xl-4"><section class="panel">
@@ -77,6 +79,7 @@ $table = static function (array $bets, bool $settled) use ($total): void { ?>
         <ul class="ps-3">
             <li><?= $source === 'iddaa' ? "Oran: iddaa'nın standart oranı. Maç sayfasına kendi oranınızı yazarsanız o kullanılır." : 'Oran: yabancı sitelerin ortalaması. Bu kasa yalnızca kıyas içindir: iddaa kasası kaybederken bu kazanırsa sorun büyük olasılıkla modelde değil, iddaa oranlarının düşüklüğündedir.' ?></li>
             <li>Oran hem modele hem model ile piyasanın ortasına göre yeterliyse oynar.</li>
+            <li>Karşılaştırılacak güncel yabancı oran yoksa oynamaz.</li>
             <li>Tutar: Kelly'nin dörtte biri. Tek bahis kasanın en çok <?= $share(PaperService::MAX_BET) ?>'si, 24 saatte toplam en çok <?= $share(PaperService::MAX_DAY) ?>'u.</li>
             <li>24 saat içinde başlayan her maçtan en çok bir bahis oynar.</li>
             <li>Gerçek para kullanmaz, bahis sitesine bağlanmaz.</li>

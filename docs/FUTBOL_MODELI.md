@@ -47,3 +47,15 @@ Olasılık, 1 / X / 2 ve 2.5 Alt / Üst tahminine uydurulmuş skor olasılıklar
 | 2026/27 | 744 | 0,6855 | 0,6861 | %57,8 | %56,6 |
 
 İlk dönemde model lig ortalamasından kötü (fark 0,0027 ± 0,0022), ikincide fark belirsiz (0,0005 ± 0,0049). "KG Var" fazla olası görünüyor. Bu yüzden karara katılmaz; canlı başarısı Performans sayfasında izlenir.
+
+## Pi puanı denemesi (29.12.2026)
+
+Gol farkına dayanan, ev ve deplasman gücünü ayrı tutan Pi puanı denendi. Ayarları 2022/23 ve 2023/24'ün 3578 maçında seçildi, sonra 2024/25'ten 20.09.2026'ya kadar 3743 maçta sınandı (beş lig, 1 / X / 2 Log Loss, düşük olan iyi):
+
+| | Sınav | Bugünkü birleşikten farkı |
+|---|---|---|
+| Bugünkü birleşik (Dixon-Coles ve Elo) | 0,98655 | - |
+| Yalnız Pi | 0,98880 | +0,0022 ± 0,0032 |
+| Dixon-Coles, Elo ve Pi eşit | 0,98622 | -0,0003 ± 0,0010 |
+
+Seçimde en iyi çıkan eşit karışımın sınavdaki kazancı şanstan ayırt edilemiyor, bu yüzden modele eklenmedi. Bugünkü sabitler 2024/25 ve 2025/26 ile seçildiği için karşılaştırma bugünkü modelin biraz lehinedir.

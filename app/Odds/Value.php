@@ -7,7 +7,8 @@ namespace App\Odds;
 final class Value
 {
     /**
-     * Aynı şirketin aynı anda verdiği karşılıklı oranlardan marj ve marjsız olasılık (orantılı yöntem).
+     * Aynı şirketin aynı anda verdiği karşılıklı oranlardan marj ve marjsız olasılık (üs yöntemi): (1/oran)^k, toplamları 1 olacak k ile.
+     * Şirketler düşük ihtimalli seçeneğe daha çok marj koyar; orantılı bölmek o seçenekleri olduğundan olası gösterirdi.
      *
      * @param array<string, float> $odds
      * @return array{margin: float, fair: array<string, float>}
@@ -16,7 +17,18 @@ final class Value
     {
         $implied = array_map(static fn (float $o): float => 1 / $o, $odds);
         $sum = array_sum($implied);
-        return ['margin' => $sum - 1, 'fair' => array_map(static fn (float $p): float => $p / $sum, $implied)];
+        $powers = static fn (float $k): array => array_map(static fn (float $p): float => $p ** $k, $implied);
+        // Toplam, k büyüdükçe azalır; 1 olduğu yer ikiye bölerek bulunur.
+        for ($low = 0.0, $high = 1.0; $high < 1e6 && array_sum($powers($high)) > 1; $high *= 2) {
+            $low = $high;
+        }
+        for ($step = 0; $step < 60; $step++) {
+            $middle = ($low + $high) / 2;
+            array_sum($powers($middle)) > 1 ? $low = $middle : $high = $middle;
+        }
+        $fair = $powers($high);
+        $total = array_sum($fair);
+        return ['margin' => $sum - 1, 'fair' => array_map(static fn (float $p): float => $p / $total, $fair)];
     }
 
     /** 1 birimlik bahsin ortalama getirisi. İade olasılığı yoksa p x oran - 1. */
