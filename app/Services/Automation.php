@@ -44,6 +44,9 @@ final class Automation
                 break; // Açık bir sayfa sürdürüyor
             }
         }
+        // Son dakikalar, inen maçların geriye dönük tahminine kalır.
+        $sync->archive($end - 90);
+        (new ArchiveModel($db))->update($end);
         return $total;
     }
 

@@ -10,6 +10,7 @@ use App\Controllers\BasketballController;
 use App\Controllers\BetController;
 use App\Controllers\DashboardController;
 use App\Controllers\FootballController;
+use App\Controllers\LabController;
 use App\Controllers\ModelController;
 use App\Controllers\OddsController;
 use App\Controllers\PaperController;
@@ -165,6 +166,9 @@ final class App
         }
         if ($request->path === '/basketbol/mac') {
             return (new BasketballController())->match($request);
+        }
+        if ($request->path === '/laboratuvar') {
+            return (new LabController())->index($request);
         }
         if ($request->path === '/performans') {
             return (new PerformanceController())->index($request);

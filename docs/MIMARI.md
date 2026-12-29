@@ -44,6 +44,7 @@ Kontrol tarihi: 26.12.2026.
 | TheSportsDB | Bu sezonun sonuçları ve saatleri | Resmi belge okundu, dört sezon doğrulandı | Dakikada 30 istek |
 | openfootball | Geçmiş sezonlar ve program | Dosyalar incelendi, lisans CC0 | Süren sezon seyrek güncelleniyor |
 | The Odds API | Ayda 500 kredi. Kredi = pazar sayısı × bölge sayısı. NBA ve EuroLeague listede. | Resmi sayfa okundu | 5 lig ve NBA her gün çekilirse kota yetmeyebilir |
+| OddsPapi | Ayda 250 istek; geçmiş oranlar haktan düşmez, Ocak 2026'da başlar. | Resmi belge okundu (29.12.2026), canlı denenmedi | Anahtar adresin içinde gider; veri dağıtılamaz |
 | balldontlie (NBA) | Takım, oyuncu, maç. Dakikada 5 istek. | Resmi sayfa okundu | Maç istatistikleri, sakatlık ve oranlar ücretli |
 | API-Football | Günde 100 istek | Resmi sayfa açılmadı (403), bilgi üçüncü taraf | **Ücretsiz plan güncel sezonu kapsamayabilir** |
 | API-Basketball | Bilinmiyor | Doğrulanmadı | Aynı sezon kısıtı olabilir |

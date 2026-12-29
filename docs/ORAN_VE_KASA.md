@@ -5,7 +5,7 @@
 - **Elle giriş** (maç sayfası): bahis sitenizin oranı. Değer listesinde öncelik bundadır.
 - **iddaa** (`app/Odds/IddaaBulletin.php`): iddaa.com bülten sayfasının okuduğu açık veri. Türkiye saatiyle 12.20, 15.20, 16.50, 18.20, 21.21 ve 22.22'de, ayrıca maça 30 dakika kala (son okuma maçtan en çok 45 dakika önceyse gerek kalmaz). Zamanlayıcı 15 dakikada bir çalıştığı için okuma en çok 15 dakika gecikir. Önümüzdeki 24 saatte maç yoksa istek gitmez. Hiç okunmadıysa saat beklenmez. Belgeli ve resmi bir API değildir, haber verilmeden değişebilir ya da kapanabilir.
   - Bir okuma en çok üç istektir. Giriş, çerez veya tarayıcı taklidi yoktur. Hata olursa bir saat, istek reddedilirse (401, 403, 429) 24 saat beklenir.
-  - Karşılıklı gol (market 2_89) yalnızca buradan ya da elle gelir. The Odds API'de her maç ayrı istek ve kredi ister, bu yüzden alınmaz. `Decision::WATCHED` içindedir: gösterilir, önerilmez, sanal kasa oynamaz.
+  - Karşılıklı gol (market 2_89) buradan, elle ya da OddsPapi'den (Pinnacle, bkz. [Oran Laboratuvarı](ORAN_LABORATUVARI.md)) gelir. The Odds API'de her maç ayrı istek ve kredi ister, bu yüzden oradan alınmaz. `Decision::WATCHED` içindedir: gösterilir, önerilmez, sanal kasa oynamaz.
   - Standart oran (`wodd`) saklanır, Kral Oran (`odd`) saklanmaz. 1.00 olan ve kapalı oyunlar atlanır.
   - Adlar Türkçe olduğu için, aynı ligde ve en çok 3 saat farkla başlayan tek maçta bir takımın adının tutması yeter. Bu maçlar işlem mesajında yazar.
   - 27.12.2026 bülteninde marj ortalaması standart oranda yaklaşık %25, Kral Oran'da %22 idi.

@@ -15,6 +15,7 @@ final class Navigation
         '/bahisler' => ['Gerçek Bahislerim', 'bahisler'],
         '/kasa' => ['Kasa Yönetimi', 'kasa'],
         '/sanal-kasa' => ['Sanal Kasa', 'sanal'],
+        '/laboratuvar' => ['Oran Laboratuvarı', 'veritabani'],
         '/performans' => ['Performans Analizi', 'performans'],
         '/modeller' => ['Model Yönetimi', 'modeller'],
         '/veri-kaynaklari' => ['Veri Kaynakları', 'kaynaklar'],

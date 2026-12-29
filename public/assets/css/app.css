@@ -155,8 +155,8 @@ h1{font-stretch:118%;font-weight:800;letter-spacing:-.02em}
 .pick>:nth-last-child(2):nth-child(2){grid-row:1/3}
 .odds-bar{display:block;width:100%;height:12px;border-radius:6px}
 .b-home{fill:var(--bar-home)}.b-draw{fill:var(--bar-draw)}.b-away{fill:var(--bar-away)}
-[data-bs-theme=dark]{--bar-home:#6f9bff;--bar-draw:#5a6b91;--bar-away:#f0a92b}
-[data-bs-theme=light]{--bar-home:#14306f;--bar-draw:#a7b4ce;--bar-away:#c77a00}
+[data-bs-theme=dark]{--bar-home:#6f9bff;--bar-draw:#5a6b91;--bar-away:#f0a92b;--line-1:#4f86f7;--line-2:#c98a1c}
+[data-bs-theme=light]{--bar-home:#14306f;--bar-draw:#a7b4ce;--bar-away:#c77a00;--line-1:#2a5fd0;--line-2:#c77a00}
 .options{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.4rem;margin:0;text-align:center}
 .options div{padding:.35rem .2rem;border-radius:10px}
 .options dt{font-weight:400;font-size:.88rem;color:var(--muted)}
